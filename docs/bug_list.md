@@ -31,12 +31,6 @@
 
 ---
 
-## 3. パフォーマンス ＆ 機能拡張バックログ（Enhancements）
+## 3. 機能要望・パフォーマンス強化について
 
-| ID | 状態 | 対象 | 概要 | 発見元 |
-|---|---|---|---|---|
-| `ENH-001` | `[ ]` Open | `loader.py` | 同一 `(part_id, params)` の STEP / パラメトリック形状をプロセス内キャッシュし、複製配置時の重複パース・再押し出しを排除（工場規模で 5〜10 倍高速化見込み）。 | 限界試験 `grid_15x10` / `line_full_4` |
-| `ENH-002` | `[ ]` Open | `renderer.py` | 同一形状のテッセレーションメッシュをキャッシュし、複数配置時は頂点変換のみで描画。 | 限界試験 `grid_15x10` / `line_full_4` |
-| `ENH-003` | `[ ]` Open | `assembly.py` | サブアセンブリ階層化（`BUG-010` と連動：検証済みモジュール内部ペアをスキップし、上位ではモジュール間干渉のみ検証）。 | 限界試験 ＆ Build 05 |
-| `ENH-004` | `[ ]` Open | `renderer.py` | 断面図（Section View）・`hide_parts`（フタ外し）・ズーム図のサポート（`BUG-009` と連動）。 | Build 04 |
-| `ENH-005` | `[ ]` Open | `assembly.py` | 可動機構の姿勢スイープ API（アセンブリ全体を再構築せず `RevoluteJoint` / `LinearJoint` の角度・位置だけ変えて連続干渉チェック）。 | Build 02 |
+バグ修正とは切り分けた機能要望・高速化・階層化アイデア（参照オブジェクト `reference=True`、形状／メッシュキャッシュ、サブアセンブリ階層化、断面図、外部 STL 対応など）は [docs/feature_requests.md](feature_requests.md) で管理しています。

@@ -59,12 +59,13 @@ FA装置・据え付け産業用ライン・検査治具・試験機・ロボッ
 ```text
 MechMake/
 ├── docs/
-│   ├── bug_list.md               # 発見バグ ＆ 改善課題リスト
+│   ├── bug_list.md               # 発見バグリスト (BUG-xxx)
 │   ├── concept.md                # 詳細コンセプト・技術メモ・ロードマップ
 │   ├── conventions.md            # 座標系・STEP非破壊正規化・Joint規約
 │   ├── development.md            # Docker 開発基盤 ＆ ローカル環境ガイド
 │   ├── development_rules.md      # 命名・テスト・Git・CAD実装の開発ルール
-│   └── stress_builds.md          # バグ炙り出し制作 5 案チェックリスト
+│   ├── feature_requests.md       # 機能要望リスト (FEAT-xxx)
+│   └── stress_builds.md          # バグ炙り出し制作チェックリスト
 ├── mechmake/                     # ビルドシステム本体（メーカー・地域非依存）
 │   └── schemas/
 │       └── part.schema.json      # part.yaml バリデーション用 JSON Schema（パッケージ同梱）
