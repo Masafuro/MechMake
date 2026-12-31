@@ -59,7 +59,8 @@ FA装置・据え付け産業用ライン・検査治具・試験機・ロボッ
 ```text
 MechMake/
 ├── docs/
-│   └── concept.md                # 詳細コンセプト・技術メモ・ロードマップ
+│   ├── concept.md                # 詳細コンセプト・技術メモ・ロードマップ
+│   └── development.md            # Docker 開発基盤 ＆ ローカル環境ガイド
 ├── schema/
 │   └── part.schema.json          # part.yaml バリデーション用 JSON Schema
 ├── mechmake/                     # ビルドシステム本体（メーカー・地域非依存）
@@ -68,9 +69,24 @@ MechMake/
 │   ├── step/                     # Layer 2 & 3: 公式STEP用 part.yaml レシピ (STEP実体は .gitignore)
 │   └── custom_3dp/               # Layer 4: 再利用可能な独自3DPパーツ資産
 ├── examples/                     # サンプルアセンブリ
+├── tests/                        # 自動テスト（環境スモーク・検証）
+├── Dockerfile                    # 完全自己完結の build123d 実行・開発イメージ
+├── compose.yaml                  # ホスト編集即反映の Docker Compose 設定
+├── Makefile                      # make build / test / lint / check / shell
 ├── pyproject.toml
 ├── LICENSE
 └── README.md
+```
+
+---
+
+## クイックスタート（Docker）
+
+ホスト環境を汚さず、誰でも同じ `build123d` 環境で実行・テストできます（詳細は [docs/development.md](docs/development.md)）。
+
+```bash
+make build   # 初回のみイメージをビルド
+make check   # ruff lint + pytest スモークテストを実行
 ```
 
 ---

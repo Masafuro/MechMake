@@ -1,0 +1,18 @@
+services:
+  mechmake:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: mechmake:dev
+    working_dir: /workspace
+    user: "${UID:-1000}:${GID:-1000}"
+    volumes:
+      - .:/workspace
+    environment:
+      PYTHONPATH: /workspace
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      MPLCONFIGDIR: /tmp/matplotlib
+      RUFF_CACHE_DIR: /tmp/.ruff_cache
+    stdin_open: true
+    tty: true
