@@ -29,6 +29,7 @@ class AssemblyInstance:
     loaded: LoadedPart
     note: str | None = None
     group_id: str | None = None
+    is_reference: bool = False
 
     @property
     def part(self) -> Any:
@@ -58,12 +59,14 @@ class InterferenceHit:
     part_a: str
     part_b: str
     volume_mm3: float
+    involves_reference: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "part_a": self.part_a,
             "part_b": self.part_b,
             "volume_mm3": round(self.volume_mm3, 4),
+            "involves_reference": self.involves_reference,
         }
 
 
@@ -279,6 +282,7 @@ class MechAssembly:
         name: str | None = None,
         note: str | None = None,
         group_id: str | None = None,
+        reference: bool = False,
     ) -> AssemblyInstance:
         inst_name = name if name is not None else self._next_instance_name(loaded.spec)
         if inst_name in self._instances:
@@ -290,6 +294,7 @@ class MechAssembly:
             loaded=loaded,
             note=note,
             group_id=group_id,
+            is_reference=reference,
         )
         self._instances[inst_name] = inst
         return inst
@@ -301,14 +306,19 @@ class MechAssembly:
         name: str | None = None,
         location: Any | None = None,
         note: str | None = None,
+        reference: bool = False,
         **params: Any,
     ) -> AssemblyInstance:
-        """Load (or accept) a part and place it in the assembly."""
+        """Load (or accept) a part and place it in the assembly.
+
+        Set `reference=True` for humans, workpieces, or third-party equipment that should
+        appear in renders and clearance checks but be excluded from BOM, mass/CoM, and STL export.
+        """
         loaded = self._resolve_loaded(part_or_id, params)
         if location is not None and loaded.part is not None:
             # Compose with any internal authored location so `Pos(...) * Box(...)` is preserved.
             loaded.part.location = location * loaded.part.location
-        return self._register(loaded, name=name, note=note)
+        return self._register(loaded, name=name, note=note, reference=reference)
 
     def attach(
         self,
@@ -322,6 +332,7 @@ class MechAssembly:
         params: dict[str, Any] | None = None,
         rot_deg: Vec3 | None = None,
         offset_mm: Vec3 | None = None,
+        reference: bool = False,
         **joint_kwargs: Any,
     ) -> AssemblyInstance:
         """Attach a child part onto an existing parent instance via `Joint.attach()`.
@@ -369,7 +380,7 @@ class MechAssembly:
             delta = cj_world * adj * cj_world.inverse()
             child_loaded.part.location = delta * child_loaded.part.location
 
-        return self._register(child_loaded, name=name, note=note)
+        return self._register(child_loaded, name=name, note=note, reference=reference)
 
     def add_subassembly(
         self,
@@ -379,6 +390,7 @@ class MechAssembly:
         location: Any | None = None,
         skip_internal_interference: bool = True,
         exclude: Iterable[str] = (),
+        reference: bool | None = None,
     ) -> list[AssemblyInstance]:
         """Merge a subassembly under `prefix` without mutating the source subassembly.
 
@@ -416,6 +428,7 @@ class MechAssembly:
                     name=f"{prefix}_{inst.instance_name}",
                     note=inst.note,
                     group_id=prefix,
+                    reference=inst.is_reference if reference is None else reference,
                 )
             )
         return added
@@ -427,11 +440,16 @@ class MechAssembly:
         bbox_margin_mm: float = 1e-4,
         ignore_pairs: Iterable[tuple[str, str]] = (),
         skip_verified_groups: bool = True,
+        include_references: bool = True,
     ) -> InterferenceReport:
         """Run O(N) fast BBox broad-phase followed by exact B-rep intersection volume."""
         t0 = time.perf_counter()
         ignored = {frozenset((a, b)) for a, b in ignore_pairs}
-        geom_items = [inst for inst in self._instances.values() if inst.part is not None]
+        geom_items = [
+            inst
+            for inst in self._instances.values()
+            if inst.part is not None and (include_references or not inst.is_reference)
+        ]
 
         # Precompute conservative fast bounding boxes once: O(N), never O(N^2) optimal=True.
         bboxes = [inst.part.bounding_box(optimal=False) for inst in geom_items]
@@ -467,6 +485,7 @@ class MechAssembly:
                             part_a=inst_a.instance_name,
                             part_b=inst_b.instance_name,
                             volume_mm3=vol,
+                            involves_reference=(inst_a.is_reference or inst_b.is_reference),
                         )
                     )
 
@@ -486,6 +505,7 @@ class MechAssembly:
         *,
         contact_margin_mm: float = 0.5,
         ignore_parts: Iterable[str] = (),
+        include_references: bool = False,
     ) -> ConnectivityReport:
         """Detect floating/unconnected parts using a fast BBox proximity graph."""
         t0 = time.perf_counter()
@@ -493,7 +513,9 @@ class MechAssembly:
         geom_items = [
             inst
             for inst in self._instances.values()
-            if inst.part is not None and inst.instance_name not in ignored
+            if inst.part is not None
+            and inst.instance_name not in ignored
+            and (include_references or not inst.is_reference)
         ]
         n = len(geom_items)
         bboxes = [inst.part.bounding_box(optimal=False) for inst in geom_items]
@@ -538,8 +560,15 @@ class MechAssembly:
             elapsed_sec=time.perf_counter() - t0,
         )
 
-    def compute_mass_properties(self) -> MassPropertiesReport:
-        """Compute total mass (g) and weighted center of mass (mm)."""
+    def compute_mass_properties(
+        self,
+        *,
+        include_references: bool = False,
+    ) -> MassPropertiesReport:
+        """Compute total mass (g) and weighted center of mass (mm).
+
+        Reference objects (`reference=True`) are excluded by default.
+        """
         entries: list[PartMassEntry] = []
         missing: list[str] = []
         total_mass = 0.0
@@ -547,6 +576,8 @@ class MechAssembly:
         wx = wy = wz = 0.0
 
         for inst in self._instances.values():
+            if inst.is_reference and not include_references:
+                continue
             mass = inst.mass_g
             center = _part_center_mm(inst.part) if inst.part is not None else None
             entries.append(
@@ -579,11 +610,15 @@ class MechAssembly:
             missing_mass_parts=tuple(missing),
         )
 
-    def to_compound(self) -> Any:
-        """Return a `build123d.Compound` containing all geometric instances."""
+    def to_compound(self, *, include_references: bool = False) -> Any:
+        """Return a `build123d.Compound` of geometric instances (references excluded by default)."""
         import build123d as b3d
 
-        children = [inst.part for inst in self._instances.values() if inst.part is not None]
+        children = [
+            inst.part
+            for inst in self._instances.values()
+            if inst.part is not None and (include_references or not inst.is_reference)
+        ]
         return b3d.Compound(label=self.name, children=children)
 
     def export_3dp_stl(
@@ -638,6 +673,7 @@ class MechAssembly:
         export_glb: bool = True,
         export_3dp_stl: bool = True,
         deduplicate_stl: bool = True,
+        include_references: bool = False,
         glb_linear_deflection: float = 0.1,
         glb_angular_deflection: float = 0.2,
         stl_tolerance: float = 0.05,
@@ -647,7 +683,7 @@ class MechAssembly:
 
         root = Path(out_dir)
         root.mkdir(parents=True, exist_ok=True)
-        compound = self.to_compound()
+        compound = self.to_compound(include_references=include_references)
 
         step_path: Path | None = None
         if export_step and compound.children:
@@ -672,7 +708,8 @@ class MechAssembly:
             dp_instances = [
                 inst
                 for inst in self._instances.values()
-                if inst.spec.manufacturing is not None
+                if not inst.is_reference
+                and inst.spec.manufacturing is not None
                 and inst.spec.manufacturing.process in _3DP_PROCESSES
                 and inst.part is not None
             ]

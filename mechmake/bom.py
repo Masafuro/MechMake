@@ -272,11 +272,25 @@ class BomGenerator:
         self.strict = strict
 
     @classmethod
-    def from_assembly(cls, assembly: MechAssembly, *, strict: bool = True) -> BomReport:
+    def from_assembly(
+        cls,
+        assembly: MechAssembly,
+        *,
+        strict: bool = True,
+        include_references: bool = False,
+    ) -> BomReport:
         """Convenience entrypoint to generate a `BomReport` from `assembly`."""
-        return cls(assembly.registry, strict=strict).generate(assembly)
+        return cls(assembly.registry, strict=strict).generate(
+            assembly,
+            include_references=include_references,
+        )
 
-    def generate(self, assembly: MechAssembly) -> BomReport:
+    def generate(
+        self,
+        assembly: MechAssembly,
+        *,
+        include_references: bool = False,
+    ) -> BomReport:
         buckets: dict[tuple[str, str | None], _BomAccumulator] = {}
         warnings: list[str] = []
         fastener_mass_cache: dict[tuple[str, tuple[tuple[str, Any], ...]], float | None] = {}
@@ -391,6 +405,8 @@ class BomGenerator:
                     )
 
         for inst in assembly.instances:
+            if inst.is_reference and not include_references:
+                continue
             _add_entry(
                 inst.spec,
                 inst.loaded.resolved_part_number,

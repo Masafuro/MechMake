@@ -122,20 +122,26 @@ def _tessellate_assembly(
     *,
     tolerance: float = 0.4,
     hide_parts: Iterable[str] = (),
+    hide_references: bool = False,
     group_legend: bool = True,
 ) -> tuple[list[_PartMesh], list[tuple[str, Vec3]]]:
     patterns = tuple(hide_parts)
     meshes: list[_PartMesh] = []
-    raw_legend: list[tuple[str, str, str, Vec3]] = []
+    raw_legend: list[tuple[str, str, str, Vec3, bool]] = []
 
     for idx, inst in enumerate(assembly.instances):
         if inst.part is None:
             continue
+        if hide_references and inst.is_reference:
+            continue
         if patterns and _matches_any(inst.instance_name, inst.spec.id, patterns):
             continue
         rgb, alpha = _resolve_part_rgba(inst.spec.physical.color, idx)
-        legend_label = f"{inst.instance_name} ({inst.spec.name})"
-        raw_legend.append((inst.spec.id, inst.instance_name, inst.spec.name, rgb))
+        ref_tag = " [ref]" if inst.is_reference else ""
+        legend_label = f"{inst.instance_name} ({inst.spec.name}){ref_tag}"
+        raw_legend.append(
+            (inst.spec.id, inst.instance_name, inst.spec.name, rgb, inst.is_reference)
+        )
 
         verts, tris = inst.part.tessellate(tolerance)
         if not verts or not tris:
@@ -156,21 +162,25 @@ def _tessellate_assembly(
         )
 
     if not group_legend:
-        legend_entries = [(f"{iname} ({sname})", rgb) for _pid, iname, sname, rgb in raw_legend]
+        legend_entries = [
+            (f"{iname} ({sname}){' [ref]' if is_ref else ''}", rgb)
+            for _pid, iname, sname, rgb, is_ref in raw_legend
+        ]
         return meshes, legend_entries
 
-    grouped: dict[tuple[str, Vec3], list[tuple[str, str]]] = {}
-    for pid, iname, sname, rgb in raw_legend:
-        grouped.setdefault((pid, rgb), []).append((iname, sname))
+    grouped: dict[tuple[str, Vec3, bool], list[tuple[str, str]]] = {}
+    for pid, iname, sname, rgb, is_ref in raw_legend:
+        grouped.setdefault((pid, rgb, is_ref), []).append((iname, sname))
 
     legend_entries = []
-    for (_pid, rgb), items in grouped.items():
+    for (_pid, rgb, is_ref), items in grouped.items():
+        ref_tag = " [ref]" if is_ref else ""
         if len(items) == 1:
             iname, sname = items[0]
-            legend_entries.append((f"{iname} ({sname})", rgb))
+            legend_entries.append((f"{iname} ({sname}){ref_tag}", rgb))
         else:
             _iname, sname = items[0]
-            legend_entries.append((f"{sname} (x{len(items)})", rgb))
+            legend_entries.append((f"{sname}{ref_tag} (x{len(items)})", rgb))
 
     return meshes, legend_entries
 
@@ -447,7 +457,11 @@ def _compose_grid_image(
     canvas = Image.new("RGB", (canvas_w, header_h + ph * grid_rows + legend_h), (255, 255, 255))
     draw = ImageDraw.Draw(canvas)
     draw.rectangle([0, 0, canvas_w, header_h], fill=(30, 36, 48))
-    draw.text((18, 14), header, fill=(255, 255, 255), font=_get_font(18))
+    max_header_chars = max(40, (canvas_w - 36) // 10)
+    shown_header = (
+        header if len(header) <= max_header_chars else header[: max_header_chars - 3] + "..."
+    )
+    draw.text((18, 14), shown_header, fill=(255, 255, 255), font=_get_font(18))
 
     for i, panel in enumerate(panels):
         c = i % grid_cols
@@ -526,6 +540,7 @@ def render_four_view(
     show_com: bool = True,
     tessellate_tolerance: float = 0.4,
     hide_parts: Iterable[str] = (),
+    hide_references: bool = False,
     group_legend: bool = True,
     max_legend_rows: int = 12,
     views: ViewPreset | Sequence[ViewSpec] = "four",
@@ -535,6 +550,7 @@ def render_four_view(
         assembly,
         tolerance=tessellate_tolerance,
         hide_parts=hide_parts,
+        hide_references=hide_references,
         group_legend=group_legend,
     )
     if not meshes:
@@ -592,6 +608,7 @@ def render_zoom_view(
     title: str | None = None,
     panel_size: tuple[int, int] = (480, 360),
     hide_parts: Iterable[str] = (),
+    hide_references: bool = False,
     show_com: bool = False,
     tessellate_tolerance: float = 0.25,
     views: ViewPreset | Sequence[ViewSpec] = "four",
@@ -605,6 +622,7 @@ def render_zoom_view(
         assembly,
         tolerance=tessellate_tolerance,
         hide_parts=hide_parts,
+        hide_references=hide_references,
         group_legend=True,
     )
     if not meshes:

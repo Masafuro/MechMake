@@ -331,3 +331,55 @@ def test_check_connectivity_detects_floating_parts(tmp_path: Path) -> None:
     assert floating_rep.connected is False
     assert floating_rep.component_count == 2
     assert floating_rep.floating_parts == ("floating_sensor",)
+
+
+def test_reference_objects_excluded_from_bom_mass_stl_but_checked_for_clearance(
+    tmp_path: Path,
+) -> None:
+    """FEAT-001: reference=True excluded from BOM/mass/STL/connectivity, kept in clearance."""
+    from mechmake import BomGenerator
+    from mechmake.renderer import _tessellate_assembly
+
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("ref_rig", registry=reg, mode="full")
+    asm.add("demo:plate", name="base")
+    # Add a floating reference 3DP bracket far away (must NOT enter BOM, mass, STL, connectivity!)
+    asm.add(
+        "custom_3dp:demo_bracket",
+        name="ref_human",
+        location=b3d.Pos(200.0, 0.0, 50.0),
+        reference=True,
+    )
+
+    # Mass & CoM reflect ONLY `base` (100g), excluding `ref_human` (20g)
+    mass = asm.compute_mass_properties()
+    assert mass.total_mass_g == pytest.approx(100.0, abs=1e-4)
+    assert asm.compute_mass_properties(include_references=True).total_mass_g == pytest.approx(
+        120.0, abs=1e-4
+    )
+
+    # BOM excludes `ref_human` by default
+    bom = BomGenerator.from_assembly(asm)
+    assert [i.part_id for i in bom.items] == ["demo:plate"]
+    assert len(BomGenerator.from_assembly(asm, include_references=True).items) == 2
+
+    # Connectivity excludes floating `ref_human` by default
+    assert asm.check_connectivity().connected is True
+
+    # STL export skips reference 3DP parts
+    exp = asm.export_all(tmp_path / "ref_export", export_step=False, export_glb=False)
+    assert exp.stl_paths == {}
+
+    # Renderer shows `[ref]` by default and hides it when `hide_references=True`
+    meshes_all, legend_all = _tessellate_assembly(asm)
+    assert len(meshes_all) == 2
+    assert any("[ref]" in lbl for lbl, _ in legend_all)
+    meshes_no_ref, _ = _tessellate_assembly(asm, hide_references=True)
+    assert len(meshes_no_ref) == 1
+
+    # Interference check INCLUDES reference objects by default and tags `involves_reference=True`
+    asm.add("demo:sensor", name="ref_clash", location=b3d.Pos(0.0, 0.0, 0.0), reference=True)
+    rep = asm.check_interferences()
+    assert rep.passed is False
+    assert rep.hits[0].involves_reference is True
+    assert asm.check_interferences(include_references=False).passed is True
