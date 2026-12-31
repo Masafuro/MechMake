@@ -289,8 +289,12 @@ class PartSpec:
         if self.part_number is None:
             return None
         resolved_params = self.resolve_params(params)
+        normalized = {
+            k: int(v) if isinstance(v, float) and v.is_integer() else v
+            for k, v in resolved_params.items()
+        }
         try:
-            return self.part_number.format(**resolved_params)
+            return self.part_number.format(**normalized)
         except KeyError:
             return self.part_number
 

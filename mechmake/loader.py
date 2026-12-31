@@ -4,14 +4,34 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import sys
+import urllib.parse
 import urllib.request
 from dataclasses import dataclass
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 from mechmake.registry import CatalogRegistry
 from mechmake.spec import JointSpec, PartSpec
 from mechmake.transform import apply_transform, build_fallback_geometry
+
+_DEFAULT_REGISTRY: CatalogRegistry | None = None
+_PARAMETRIC_MODULE_CACHE: dict[Path, tuple[int, ModuleType]] = {}
+
+
+def get_default_registry() -> CatalogRegistry:
+    """Return a cached process-wide default CatalogRegistry."""
+    global _DEFAULT_REGISTRY
+    if _DEFAULT_REGISTRY is None:
+        _DEFAULT_REGISTRY = CatalogRegistry()
+    return _DEFAULT_REGISTRY
+
+
+def reset_default_registry() -> None:
+    """Clear the cached default CatalogRegistry (e.g. after adding new recipes)."""
+    global _DEFAULT_REGISTRY
+    _DEFAULT_REGISTRY = None
 
 
 class StepFileMissingError(FileNotFoundError):
@@ -77,15 +97,27 @@ def _verify_sha256(path: Path, expected: str | None) -> None:
         )
 
 
-def _fetch_direct_step(spec: PartSpec, dest: Path) -> Path:
+def _fetch_direct_step(spec: PartSpec, dest: Path, *, timeout_sec: float = 30.0) -> Path:
     fetch = spec.source.fetch
     if fetch is None or fetch.mode != "direct_url" or not fetch.url:
         raise ValueError(f"Part '{spec.id}' does not configure a direct_url fetch source")
 
+    parsed = urllib.parse.urlparse(fetch.url)
+    if parsed.scheme not in {"http", "https"}:
+        raise ValueError(
+            f"Refusing non-HTTP(S) direct_url scheme '{parsed.scheme}' for '{spec.id}'"
+        )
+
     dest.parent.mkdir(parents=True, exist_ok=True)
     tmp_path = dest.with_suffix(dest.suffix + ".tmp")
+    req = urllib.request.Request(fetch.url, headers={"User-Agent": "MechMake/0.1"})
     try:
-        urllib.request.urlretrieve(fetch.url, tmp_path)  # noqa: S310
+        with urllib.request.urlopen(req, timeout=timeout_sec) as resp, tmp_path.open("wb") as out:
+            while True:
+                chunk = resp.read(65536)
+                if not chunk:
+                    break
+                out.write(chunk)
         _verify_sha256(tmp_path, fetch.sha256)
         tmp_path.replace(dest)
     except Exception:
@@ -182,22 +214,32 @@ def _load_parametric_geometry(spec: PartSpec, params: dict[str, Any]) -> tuple[A
             f"Parametric generator file not found for '{spec.id}': {module_path}"
         )
 
-    module_name = f"mechmake_catalog_{spec.namespace}_{spec.slug}"
-    import_spec = importlib.util.spec_from_file_location(module_name, module_path)
-    if import_spec is None or import_spec.loader is None:
-        raise ImportError(f"Unable to load Python module from {module_path}")
+    resolved_path = module_path.resolve()
+    mtime_ns = resolved_path.stat().st_mtime_ns
+    cached = _PARAMETRIC_MODULE_CACHE.get(resolved_path)
 
-    module = importlib.util.module_from_spec(import_spec)
-    import_spec.loader.exec_module(module)
+    if cached is not None and cached[0] == mtime_ns:
+        module = cached[1]
+    else:
+        path_hash = hashlib.sha1(str(resolved_path).encode("utf-8")).hexdigest()[:8]
+        module_name = f"mechmake_catalog_{spec.namespace}_{spec.slug}_{path_hash}"
+        import_spec = importlib.util.spec_from_file_location(module_name, resolved_path)
+        if import_spec is None or import_spec.loader is None:
+            raise ImportError(f"Unable to load Python module from {resolved_path}")
+
+        module = importlib.util.module_from_spec(import_spec)
+        sys.modules[module_name] = module
+        import_spec.loader.exec_module(module)
+        _PARAMETRIC_MODULE_CACHE[resolved_path] = (mtime_ns, module)
 
     entry_fn = getattr(module, spec.source.entry, None)
     if entry_fn is None or not callable(entry_fn):
         raise AttributeError(
-            f"Entry function '{spec.source.entry}' not found in {module_path} for '{spec.id}'"
+            f"Entry function '{spec.source.entry}' not found in {resolved_path} for '{spec.id}'"
         )
 
     part = entry_fn(**params)
-    return part, module_path
+    return part, resolved_path
 
 
 def _manual_download_hint(spec: PartSpec, target_path: Path) -> str:
@@ -224,7 +266,7 @@ def load_part(
     **params: Any,
 ) -> LoadedPart:
     """Load any MechMake part (`parametric`, `step`, or `bom_only`) via a unified interface."""
-    reg = registry if registry is not None else CatalogRegistry()
+    reg = registry if registry is not None else get_default_registry()
     spec = reg.get(part_id)
     resolved_params = spec.resolve_params(params)
     resolved_pn = spec.resolve_part_number(resolved_params)

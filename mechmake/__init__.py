@@ -10,13 +10,16 @@ from mechmake.inspect import (
     BBoxSummary,
     ProxyComparison,
     StepInspectionReport,
+    SubShapeSummary,
     inspect_step,
 )
 from mechmake.loader import (
     LoadedPart,
     StepChecksumMismatchError,
     StepFileMissingError,
+    get_default_registry,
     load_part,
+    reset_default_registry,
 )
 from mechmake.registry import (
     CatalogRegistry,
@@ -61,15 +64,18 @@ __all__ = [
     "StepChecksumMismatchError",
     "StepFileMissingError",
     "StepInspectionReport",
+    "SubShapeSummary",
     "SupplierSpec",
     "TransformSpec",
     "__version__",
     "apply_occt_single_thread_patch",
+    "get_default_registry",
     "get_occt_backend",
     "get_patched_occt_classes",
     "inspect_step",
     "is_occt_patch_applied",
     "load_part",
     "load_spec",
+    "reset_default_registry",
     "validate_part_dict",
 ]

@@ -344,8 +344,62 @@ def test_registry_overlay_and_error_handling(tmp_path: Path) -> None:
         reg.get("demo:does_not_exist")
 
 
+def test_part_number_normalizes_integer_floats() -> None:
+    """Verify 100.0 and 100 produce identical part numbers so BOM rows never split."""
+    spec = PartSpec.from_dict(
+        {
+            "id": "misumi:hfs5_2020",
+            "name": "2020 Frame",
+            "vendor": "MISUMI",
+            "part_number": "HFS5-2020-{length}",
+            "category": "frame",
+            "source": {"type": "bom_only", "default_params": {"length": 100.0}},
+        }
+    )
+    assert spec.resolve_part_number() == "HFS5-2020-100"
+    assert spec.resolve_part_number({"length": 100}) == "HFS5-2020-100"
+    assert spec.resolve_part_number({"length": 125.5}) == "HFS5-2020-125.5"
+
+
+def test_direct_url_rejects_non_http_scheme(tmp_path: Path) -> None:
+    """Ensure direct_url fetch rejects file:// and other non-HTTP(S) schemes."""
+    catalog_dir = tmp_path / "catalog"
+    _write_yaml(
+        catalog_dir / "step" / "demo" / "bad_url" / "part.yaml",
+        {
+            "id": "demo:bad_url",
+            "name": "Bad Scheme",
+            "vendor": "DEMO",
+            "category": "other",
+            "source": {
+                "type": "step",
+                "file": "model.step",
+                "fetch": {"mode": "direct_url", "url": "file:///etc/passwd"},
+            },
+        },
+    )
+    reg = CatalogRegistry([catalog_dir], cache_dir=tmp_path / "cache")
+    with pytest.raises(ValueError, match="non-HTTP"):
+        load_part("demo:bad_url", registry=reg, fetch=True, allow_proxy=False)
+
+
+def test_inspect_step_includes_subshapes_and_rotation(tmp_path: Path) -> None:
+    """Verify inspect_step reports subshapes and preserves requested rotation_deg."""
+    raw_step = _export_raw_box_step(tmp_path / "rot.step", (40.0, 20.0, 10.0), (5.0, 5.0, 5.0))
+    rep = inspect_step(
+        raw_step,
+        transform=TransformSpec(rotation_deg=(90.0, 0.0, 0.0), anchor="min_corner"),
+    )
+    assert rep.solid_count == 1
+    assert len(rep.subshapes) == 1
+    assert rep.suggested_transforms["min_corner"]["rotation_deg"] == [90.0, 0.0, 0.0]
+    assert "Topology" in rep.format_summary()
+
+
 def test_public_exports_present() -> None:
     """Verify core Phase 1A API is exported cleanly from top-level mechmake."""
     assert callable(mechmake.load_part)
     assert callable(mechmake.inspect_step)
+    assert callable(mechmake.get_default_registry)
+    assert callable(mechmake.reset_default_registry)
     assert mechmake.CatalogRegistry is CatalogRegistry
