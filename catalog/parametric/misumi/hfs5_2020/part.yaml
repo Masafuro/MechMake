@@ -1,0 +1,25 @@
+id: "misumi:hfs5_2020"
+name: "MISUMI HFS5-2020 Aluminum Extrusion"
+vendor: "MISUMI"
+part_number: "HFS5-2020-{length}"
+category: "frame"
+description: "20x20 mm 5-series T-slot aluminum extrusion along +Z (0..length)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    length: 200.0
+
+physical:
+  density_g_cm3: 2.70
+  color: [0.76, 0.78, 0.82]
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HFS5-2020"
+      url: "https://jp.misumi-ec.com/vona2/detail/110302683830/"
+      approx_price_jpy: 350
+      region: "JP"

@@ -1,0 +1,19 @@
+id: "generic:insert_m3_5"
+name: "M3 Heat-Set Brass Insert (L=5mm)"
+vendor: "GENERIC"
+part_number: "INSERT-M3-5"
+category: "fastener"
+description: "Knurled brass heat-set threaded insert M3 x 5 mm for FDM 3D-printed parts."
+
+source:
+  type: "bom_only"
+
+physical:
+  mass_g: 0.4
+
+procurement:
+  suppliers:
+    - name: "Amazon JP / MonotaRO"
+      sku: "INSERT-M3-5"
+      approx_price_jpy: 15
+      region: "JP"

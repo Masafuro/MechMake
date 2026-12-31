@@ -1,0 +1,48 @@
+id: "robotis:xl430_w250"
+name: "DYNAMIXEL XL430-W250-T"
+vendor: "ROBOTIS"
+part_number: "902-0136-000"
+category: "actuator"
+description: "Smart serial servo actuator (manual vendor STEP download with Proxy envelope)."
+
+source:
+  type: "step"
+  file: "model.step"
+  official_url: "https://emanual.robotis.com/docs/en/dxl/x/xl430-w250/"
+  step_license_note: "Download official CAD from ROBOTIS Download Center; do not redistribute STEP."
+  fetch:
+    mode: "manual"
+    instructions: "Download XL430 STEP from ROBOTIS Download Center and place as model.step."
+  transform:
+    scale: 1.0
+    rotation_deg: [0.0, 0.0, 0.0]
+    anchor: "bottom_center"
+    offset_mm: [0.0, 0.0, 0.0]
+  fallback:
+    shape: "box"
+    size_mm: [28.5, 46.5, 34.0]
+    anchor: "bottom_center"
+    offset_mm: [0.0, 0.0, 0.0]
+
+physical:
+  mass_g: 57.2
+  color: [0.16, 0.18, 0.22]
+
+joints:
+  bottom_mount:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+  horn_axis:
+    type: "revolute"
+    origin: [0.0, 11.25, 34.0]
+    axis: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "ROBOTIS Japan / Switch Science"
+      sku: "902-0136-000"
+      url: "https://emanual.robotis.com/docs/en/dxl/x/xl430-w250/"
+      approx_price_jpy: 8500
+      region: "JP"

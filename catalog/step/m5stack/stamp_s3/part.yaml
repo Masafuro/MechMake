@@ -1,0 +1,49 @@
+id: "m5stack:stamp_s3"
+name: "M5Stack Stamp-S3 (ESP32-S3)"
+vendor: "M5Stack"
+part_number: "S007"
+category: "electronics"
+description: "Compact ESP32-S3 microcontroller module normalized to min_corner [0, 0, 0]."
+
+source:
+  type: "step"
+  file: "model.step"
+  official_url: "https://github.com/m5stack/M5_Hardware/tree/master/KiCad/3D/M5Stack.3dshapes"
+  step_license_note: "Official M5Stack open hardware repository."
+  fetch:
+    mode: "direct_url"
+    url: "https://raw.githubusercontent.com/m5stack/M5_Hardware/master/KiCad/3D/M5Stack.3dshapes/Stamp-S3.step"
+  transform:
+    scale: 1.0
+    rotation_deg: [0.0, 0.0, 0.0]
+    anchor: "min_corner"
+    offset_mm: [0.0, 0.0, 0.0]
+  fallback:
+    shape: "box"
+    size_mm: [18.294, 26.115, 4.7]
+    anchor: "min_corner"
+    offset_mm: [0.0, 0.0, 0.0]
+
+physical:
+  mass_g: 3.2
+  color: [0.90, 0.42, 0.14]
+
+joints:
+  bottom_origin:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+  bottom_center:
+    type: "rigid"
+    origin: [9.147, 13.058, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "Switch Science / M5Stack"
+      sku: "S007"
+      url: "https://docs.m5stack.com/en/core/StampS3"
+      approx_price_jpy: 1400
+      region: "JP"

@@ -1,0 +1,52 @@
+id: "custom_3dp:nema17_2020_mount"
+name: "2020 Frame NEMA-17 Motor Mount (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-NEMA17-2020"
+category: "mount"
+description: "Printable PETG L-bracket mounting a NEMA-17 stepper onto a 2020 aluminum extrusion."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    wall_thickness: 6.0
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.18, 0.52, 0.84]
+
+joints:
+  frame_mount:
+    type: "rigid"
+    origin: [0.0, 0.0, 10.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Flush back face (Y=0) aligned to 2020 extrusion side face"
+  motor_seat:
+    type: "rigid"
+    origin: [0.0, 29.0, 6.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Top of motor shelf (Z=6) supporting NEMA-17 base"
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 30
+  supports_required: false
+  print_orientation: [0.0, 90.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "2020フレーム固定用先入れナット"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 12
+    note: "2020フレーム固定用ボルト"
+  - part_id: "generic:insert_m3_5"
+    qty: 4
+    note: "NEMA-17 固定用インサートナット"

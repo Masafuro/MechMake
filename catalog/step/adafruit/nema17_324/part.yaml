@@ -1,0 +1,55 @@
+id: "adafruit:nema17_324"
+name: "NEMA-17 Stepper Motor (Adafruit #324)"
+vendor: "Adafruit"
+part_number: "ADA-324"
+category: "actuator"
+description: "Bipolar NEMA-17 stepper motor normalized with base at Z=0, flange at Z=35, shaft along +Z."
+
+source:
+  type: "step"
+  file: "model.step"
+  official_url: "https://github.com/adafruit/Adafruit_CAD_Parts/tree/main/324%20NEMA-17%20Stepper%20Motor"
+  step_license_note: "Adafruit CAD Parts repository (MIT / open hardware CAD)."
+  fetch:
+    mode: "direct_url"
+    url: "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/main/324%20NEMA-17%20Stepper%20Motor/324%20NEMA-17%20Stepper%20Motor.step"
+  transform:
+    scale: 1.0
+    rotation_deg: [90.0, 0.0, 0.0]
+    anchor: "bottom_center"
+    offset_mm: [0.0, 0.0, 0.0]
+  fallback:
+    shape: "box"
+    size_mm: [42.3, 42.3, 55.0]
+    anchor: "bottom_center"
+    offset_mm: [0.0, 0.0, 0.0]
+
+physical:
+  mass_g: 280.0
+  color: [0.24, 0.26, 0.30]
+
+joints:
+  base:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Rear bottom face center"
+  flange:
+    type: "rigid"
+    origin: [0.0, 0.0, 35.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Front mounting flange face"
+  shaft_axis:
+    type: "revolute"
+    origin: [0.0, 0.0, 35.0]
+    axis: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "Adafruit / Switch Science"
+      sku: "324"
+      url: "https://www.adafruit.com/product/324"
+      approx_price_jpy: 2600
+      region: "GLOBAL"

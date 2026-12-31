@@ -1,0 +1,20 @@
+id: "misumi:hntt5_5"
+name: "MISUMI HNTT5-5 T-Slot Nut (M5)"
+vendor: "MISUMI"
+part_number: "HNTT5-5"
+category: "fastener"
+description: "Pre-assembly M5 T-slot nut for 2020 (5-series) aluminum extrusions."
+
+source:
+  type: "bom_only"
+
+physical:
+  mass_g: 2.5
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HNTT5-5"
+      url: "https://jp.misumi-ec.com/vona2/detail/110302247330/"
+      approx_price_jpy: 25
+      region: "JP"

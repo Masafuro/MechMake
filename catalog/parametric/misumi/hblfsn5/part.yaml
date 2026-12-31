@@ -1,0 +1,40 @@
+id: "misumi:hblfsn5"
+name: "MISUMI HBLFSN5 2020 Corner Bracket"
+vendor: "MISUMI"
+part_number: "HBLFSN5"
+category: "bracket"
+description: "Die-cast 2020 series corner gusset bracket with automatic T-nut and M5 bolt expansion."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 12.0
+  color: [0.68, 0.70, 0.74]
+
+joints:
+  inner_corner:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "2020フレーム先入れナット"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 10
+    note: "ブラケット固定用ボルト"
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HBLFSN5"
+      url: "https://jp.misumi-ec.com/vona2/detail/110300437260/"
+      approx_price_jpy: 180
+      region: "JP"

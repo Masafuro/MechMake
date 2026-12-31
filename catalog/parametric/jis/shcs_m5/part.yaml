@@ -1,0 +1,31 @@
+id: "jis:shcs_m5"
+name: "JIS M5 Socket Head Cap Screw"
+vendor: "JIS"
+part_number: "SHCS-M5-{length}"
+category: "fastener"
+description: "JIS B 1176 M5 hex socket head cap screw (under-head seating plane at Z=0)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    length: 10
+
+physical:
+  density_g_cm3: 7.85
+  color: [0.22, 0.23, 0.26]
+
+joints:
+  seat:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "MonotaRO / MISUMI"
+      sku: "SHCS-M5"
+      approx_price_jpy: 12
+      region: "JP"
