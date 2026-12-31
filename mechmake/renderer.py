@@ -1,15 +1,21 @@
-"""Headless zero-extra-dependency 4-view PNG renderer using OCCT tessellation, NumPy, and Pillow."""
+"""Headless zero-extra-dependency 4-view & zoom PNG renderer using OCCT, NumPy, and Pillow."""
 
 from __future__ import annotations
 
+import fnmatch
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
+from typing import Literal
 
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 from mechmake.assembly import MechAssembly
 from mechmake.spec import Vec3
+
+ViewSpec = tuple[Vec3, str, Vec3]
+ViewPreset = Literal["four", "four_left", "six"]
 
 _FONT_CANDIDATES = (
     "/usr/share/fonts/opentype/ipafont-gothic/ipagp.ttf",
@@ -29,14 +35,62 @@ _FALLBACK_PALETTE: tuple[Vec3, ...] = (
     (0.52, 0.56, 0.62),
 )
 
+_VIEW_PRESETS: dict[ViewPreset, tuple[ViewSpec, ...]] = {
+    "four": (
+        ((0.0, -1.0, 0.0), "Front (-Y)", (0.0, 0.0, 1.0)),
+        ((1.0, 0.0, 0.0), "Right (+X)", (0.0, 0.0, 1.0)),
+        ((0.0, 0.0, 1.0), "Top (+Z)", (0.0, 1.0, 0.0)),
+        ((1.0, -1.15, 0.85), "Isometric", (0.0, 0.0, 1.0)),
+    ),
+    "four_left": (
+        ((0.0, -1.0, 0.0), "Front (-Y)", (0.0, 0.0, 1.0)),
+        ((-1.0, 0.0, 0.0), "Left (-X)", (0.0, 0.0, 1.0)),
+        ((0.0, 0.0, 1.0), "Top (+Z)", (0.0, 1.0, 0.0)),
+        ((-1.0, -1.15, 0.85), "Isometric (-X)", (0.0, 0.0, 1.0)),
+    ),
+    "six": (
+        ((0.0, -1.0, 0.0), "Front (-Y)", (0.0, 0.0, 1.0)),
+        ((1.0, 0.0, 0.0), "Right (+X)", (0.0, 0.0, 1.0)),
+        ((-1.0, 0.0, 0.0), "Left (-X)", (0.0, 0.0, 1.0)),
+        ((0.0, 1.0, 0.0), "Back (+Y)", (0.0, 0.0, 1.0)),
+        ((0.0, 0.0, 1.0), "Top (+Z)", (0.0, 1.0, 0.0)),
+        ((1.0, -1.15, 0.85), "Isometric", (0.0, 0.0, 1.0)),
+    ),
+}
+
 
 @dataclass(frozen=True)
 class _PartMesh:
     part_idx: int
+    instance_name: str
+    part_id: str
     label: str
     vertices: np.ndarray  # (N, 3) float32
     triangles: np.ndarray  # (M, 3) int32
     rgb: np.ndarray  # (3,) float32 in [0, 1]
+    alpha: float = 1.0
+
+
+def format_mass(mass_g: float) -> str:
+    """Format mass in g (< 1000 g) or kg (>= 1000 g) for crisp display across scales."""
+    if abs(mass_g) >= 10000.0:
+        return f"{mass_g / 1000.0:.1f} kg"
+    if abs(mass_g) >= 1000.0:
+        return f"{mass_g / 1000.0:.2f} kg"
+    return f"{mass_g:.1f} g"
+
+
+def _format_mode_tag(assembly: MechAssembly) -> str:
+    geom = [inst for inst in assembly.instances if inst.part is not None]
+    real_step = sum(1 for i in geom if i.spec.source.type == "step" and not i.is_proxy)
+    proxy = sum(1 for i in geom if i.is_proxy)
+    if real_step > 0 and proxy > 0:
+        return f"Mixed: {real_step} Real / {proxy} Proxy"
+    if proxy > 0:
+        return "Proxy"
+    if real_step > 0:
+        return "Real STEP"
+    return "Parametric"
 
 
 def _get_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
@@ -46,26 +100,42 @@ def _get_font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default()
 
 
-def _resolve_part_rgb(spec_color: tuple[float, ...] | None, fallback_idx: int) -> Vec3:
+def _resolve_part_rgba(
+    spec_color: tuple[float, ...] | None, fallback_idx: int
+) -> tuple[Vec3, float]:
     if spec_color is not None and len(spec_color) >= 3:
-        return (float(spec_color[0]), float(spec_color[1]), float(spec_color[2]))
-    return _FALLBACK_PALETTE[fallback_idx % len(_FALLBACK_PALETTE)]
+        rgb = (float(spec_color[0]), float(spec_color[1]), float(spec_color[2]))
+        alpha = float(spec_color[3]) if len(spec_color) >= 4 else 1.0
+        return rgb, max(0.05, min(1.0, alpha))
+    return _FALLBACK_PALETTE[fallback_idx % len(_FALLBACK_PALETTE)], 1.0
+
+
+def _matches_any(instance_name: str, part_id: str, patterns: tuple[str, ...]) -> bool:
+    return any(
+        fnmatch.fnmatchcase(instance_name, pat) or fnmatch.fnmatchcase(part_id, pat)
+        for pat in patterns
+    )
 
 
 def _tessellate_assembly(
     assembly: MechAssembly,
     *,
     tolerance: float = 0.4,
+    hide_parts: Iterable[str] = (),
+    group_legend: bool = True,
 ) -> tuple[list[_PartMesh], list[tuple[str, Vec3]]]:
+    patterns = tuple(hide_parts)
     meshes: list[_PartMesh] = []
-    legend_entries: list[tuple[str, Vec3]] = []
+    raw_legend: list[tuple[str, str, str, Vec3]] = []
 
     for idx, inst in enumerate(assembly.instances):
         if inst.part is None:
             continue
-        rgb = _resolve_part_rgb(inst.spec.physical.color, idx)
+        if patterns and _matches_any(inst.instance_name, inst.spec.id, patterns):
+            continue
+        rgb, alpha = _resolve_part_rgba(inst.spec.physical.color, idx)
         legend_label = f"{inst.instance_name} ({inst.spec.name})"
-        legend_entries.append((legend_label, rgb))
+        raw_legend.append((inst.spec.id, inst.instance_name, inst.spec.name, rgb))
 
         verts, tris = inst.part.tessellate(tolerance)
         if not verts or not tris:
@@ -75,12 +145,32 @@ def _tessellate_assembly(
         meshes.append(
             _PartMesh(
                 part_idx=len(meshes),
+                instance_name=inst.instance_name,
+                part_id=inst.spec.id,
                 label=legend_label,
                 vertices=v_arr,
                 triangles=t_arr,
                 rgb=np.array(rgb, dtype=np.float32),
+                alpha=alpha,
             )
         )
+
+    if not group_legend:
+        legend_entries = [(f"{iname} ({sname})", rgb) for _pid, iname, sname, rgb in raw_legend]
+        return meshes, legend_entries
+
+    grouped: dict[tuple[str, Vec3], list[tuple[str, str]]] = {}
+    for pid, iname, sname, rgb in raw_legend:
+        grouped.setdefault((pid, rgb), []).append((iname, sname))
+
+    legend_entries = []
+    for (_pid, rgb), items in grouped.items():
+        if len(items) == 1:
+            iname, sname = items[0]
+            legend_entries.append((f"{iname} ({sname})", rgb))
+        else:
+            _iname, sname = items[0]
+            legend_entries.append((f"{sname} (x{len(items)})", rgb))
 
     return meshes, legend_entries
 
@@ -110,6 +200,7 @@ def _rasterize_panel(
     height: int = 480,
     up_hint: Vec3 = (0.0, 0.0, 1.0),
     com_mm: Vec3 | None = None,
+    focus_vertices: np.ndarray | None = None,
 ) -> Image.Image:
     r, u, f = _camera_basis(view_dir, up_hint)
 
@@ -118,9 +209,11 @@ def _rasterize_panel(
     light2 = 0.40 * f - 0.30 * u + 0.60 * r
     light2 /= np.linalg.norm(light2)
 
-    all_v = np.vstack([m.vertices for m in meshes])
-    px = all_v @ r
-    py = all_v @ u
+    frame_v = (
+        focus_vertices if focus_vertices is not None else np.vstack([m.vertices for m in meshes])
+    )
+    px = frame_v @ r
+    py = frame_v @ u
     xmin, xmax = float(px.min()), float(px.max())
     ymin, ymax = float(py.min()), float(py.max())
     span_x = max(xmax - xmin, 1e-3)
@@ -134,8 +227,12 @@ def _rasterize_panel(
     cbuf = np.full((height, width, 3), 248, dtype=np.uint8)
     idbuf = np.full((height, width), -1, dtype=np.int32)
     nbuf = np.zeros((height, width, 3), dtype=np.float32)
+    splat_mask = np.zeros((height, width), dtype=bool)
 
-    for mesh in meshes:
+    opaque_meshes = [m for m in meshes if m.alpha >= 0.99]
+    translucent_meshes = [m for m in meshes if m.alpha < 0.99]
+
+    def _draw_mesh(mesh: _PartMesh, *, translucent: bool) -> None:
         v = mesh.vertices
         t = mesh.triangles
         v0 = v[t[:, 0]]
@@ -145,7 +242,7 @@ def _rasterize_panel(
         nlen = np.linalg.norm(n, axis=1, keepdims=True)
         valid = nlen[:, 0] > 1e-8
         if not np.any(valid):
-            continue
+            return
         n = n[valid] / nlen[valid]
 
         ndotf = n @ f
@@ -169,7 +266,7 @@ def _rasterize_panel(
         area = (x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)
         keep = np.abs(area) > 0.05
         if not np.any(keep):
-            continue
+            return
 
         x0, x1, x2 = x0[keep], x1[keep], x2[keep]
         y0, y1, y2 = y0[keep], y1[keep], y2[keep]
@@ -188,8 +285,9 @@ def _rasterize_panel(
         # Fast path: vectorized splat for tiny <=2x2 px triangles (huge speedup on detailed PCBs)
         bw = bmax_x - bmin_x
         bh = bmax_y - bmin_y
-        small_mask = (bw <= 2) & (bh <= 2) & (bmax_x >= bmin_x) & (bmax_y >= bmin_y)
-        if np.any(small_mask):
+        in_view = (bmax_x >= bmin_x) & (bmax_y >= bmin_y)
+        small_mask = (bw <= 2) & (bh <= 2) & in_view
+        if np.any(small_mask) and not translucent:
             scx = np.clip(
                 ((x0[small_mask] + x1[small_mask] + x2[small_mask]) / 3.0).astype(np.int32),
                 0,
@@ -203,7 +301,6 @@ def _rasterize_panel(
             scz = (z0[small_mask] + z1[small_mask] + z2[small_mask]) / 3.0
             scols = tri_cols[small_mask]
             sn = n[small_mask]
-            # Sort back-to-front so nearer triangles win on identical pixels
             order = np.argsort(scz)
             scx, scy, scz, scols, sn = scx[order], scy[order], scz[order], scols[order], sn[order]
             closer = scz > zbuf[scy, scx]
@@ -213,10 +310,15 @@ def _rasterize_panel(
                 cbuf[cy_ok, cx_ok] = scols[closer]
                 idbuf[cy_ok, cx_ok] = mesh.part_idx
                 nbuf[cy_ok, cx_ok] = sn[closer]
+                splat_mask[cy_ok, cx_ok] = True
 
-        # Exact barycentric Z-buffer for remaining triangles
-        large_idx = np.flatnonzero(~small_mask & (bmax_x >= bmin_x) & (bmax_y >= bmin_y))
+        # Exact barycentric Z-buffer for remaining triangles (or all translucent triangles)
+        large_idx = np.flatnonzero(in_view if translucent else (~small_mask & in_view))
         inv_area = 1.0 / area
+        alpha = mesh.alpha
+        t_zbuf = np.full((height, width), -1e30, dtype=np.float32) if translucent else None
+        t_hit = np.zeros((height, width), dtype=bool) if translucent else None
+
         for k in large_idx:
             ix0, ix1 = int(bmin_x[k]), int(bmax_x[k])
             iy0, iy1 = int(bmin_y[k]), int(bmax_y[k])
@@ -233,28 +335,60 @@ def _rasterize_panel(
             if not np.any(inside):
                 continue
             z = w0 * z0[k] + w1 * z1[k] + w2 * z2[k]
-            sub_z = zbuf[iy0 : iy1 + 1, ix0 : ix1 + 1]
-            mask = inside & (z > sub_z)
-            if np.any(mask):
-                sub_z[mask] = z[mask]
-                cbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = tri_cols[k]
-                idbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = mesh.part_idx
-                nbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = n[k]
+            if not translucent:
+                sub_z = zbuf[iy0 : iy1 + 1, ix0 : ix1 + 1]
+                mask = inside & (z > sub_z)
+                if np.any(mask):
+                    sub_z[mask] = z[mask]
+                    cbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = tri_cols[k]
+                    idbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = mesh.part_idx
+                    nbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = n[k]
+                    splat_mask[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = False
+            else:
+                assert t_zbuf is not None and t_hit is not None
+                sub_opaque_z = zbuf[iy0 : iy1 + 1, ix0 : ix1 + 1]
+                sub_tz = t_zbuf[iy0 : iy1 + 1, ix0 : ix1 + 1]
+                mask = inside & (z > sub_opaque_z) & (z > sub_tz)
+                if np.any(mask):
+                    sub_tz[mask] = z[mask]
+                    t_hit[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = True
+                    dst = cbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask].astype(np.float32)
+                    src = tri_cols[k].astype(np.float32)
+                    blended = np.clip(alpha * src + (1.0 - alpha) * dst, 0.0, 255.0).astype(
+                        np.uint8
+                    )
+                    cbuf[iy0 : iy1 + 1, ix0 : ix1 + 1][mask] = blended
 
-    # Silhouette / part-boundary and crease edge overlay
+        if translucent and t_hit is not None and np.any(t_hit):
+            t_edge = np.zeros((height, width), dtype=bool)
+            t_edge[1:, :] |= t_hit[1:, :] != t_hit[:-1, :]
+            t_edge[:, 1:] |= t_hit[:, 1:] != t_hit[:, :-1]
+            cbuf[t_edge] = (cbuf[t_edge].astype(np.float32) * 0.65).astype(np.uint8)
+
+    for mesh in opaque_meshes:
+        _draw_mesh(mesh, translucent=False)
+
+    # Silhouette / part-boundary and crease edge overlay for opaque geometry
     edge_id = np.zeros((height, width), dtype=bool)
     edge_id[1:, :] |= idbuf[1:, :] != idbuf[:-1, :]
     edge_id[:, 1:] |= idbuf[:, 1:] != idbuf[:, :-1]
 
-    fg = idbuf >= 0
+    # Suppress internal crease false-positives on splatted curved surfaces (BUG-011)
+    fg_exact = (idbuf >= 0) & (~splat_mask)
     dot_y = np.sum(nbuf[1:, :] * nbuf[:-1, :], axis=2)
     dot_x = np.sum(nbuf[:, 1:] * nbuf[:, :-1], axis=2)
     crease = np.zeros((height, width), dtype=bool)
-    crease[1:, :] |= fg[1:, :] & fg[:-1, :] & (dot_y < 0.78)
-    crease[:, 1:] |= fg[:, 1:] & fg[:, :-1] & (dot_x < 0.78)
+    crease[1:, :] |= fg_exact[1:, :] & fg_exact[:-1, :] & (dot_y < 0.78)
+    crease[:, 1:] |= fg_exact[:, 1:] & fg_exact[:, :-1] & (dot_x < 0.78)
 
     cbuf[crease] = (cbuf[crease].astype(np.float32) * 0.45).astype(np.uint8)
     cbuf[edge_id] = np.array([35, 38, 45], dtype=np.uint8)
+
+    # Translucent pass sorted back-to-front by mesh centroid depth
+    if translucent_meshes:
+        translucent_meshes.sort(key=lambda m: float((m.vertices.mean(axis=0)) @ f))
+        for mesh in translucent_meshes:
+            _draw_mesh(mesh, translucent=True)
 
     img = Image.fromarray(cbuf, mode="RGB")
     draw = ImageDraw.Draw(img)
@@ -275,6 +409,77 @@ def _rasterize_panel(
     return img
 
 
+def _resolve_views(views: ViewPreset | Sequence[ViewSpec]) -> tuple[ViewSpec, ...]:
+    if isinstance(views, str):
+        if views not in _VIEW_PRESETS:
+            raise ValueError(f"Unknown view preset {views!r}. Choose from {sorted(_VIEW_PRESETS)}")
+        return _VIEW_PRESETS[views]
+    resolved = tuple(views)
+    if not resolved:
+        raise ValueError("views must contain at least one view specification")
+    return resolved
+
+
+def _compose_grid_image(
+    *,
+    panels: list[Image.Image],
+    header: str,
+    legend_entries: list[tuple[str, Vec3]],
+    grid_cols: int,
+    max_legend_rows: int = 12,
+) -> Image.Image:
+    pw, ph = panels[0].size
+    grid_rows = (len(panels) + grid_cols - 1) // grid_cols
+    canvas_w = pw * grid_cols
+    header_h = 52
+
+    leg_cols = 3 if canvas_w >= 960 else 2
+    max_entries = max_legend_rows * leg_cols
+    shown_entries = list(legend_entries)
+    if len(shown_entries) > max_entries:
+        overflow = len(shown_entries) - (max_entries - 1)
+        shown_entries = shown_entries[: max_entries - 1]
+        shown_entries.append((f"... (+{overflow} more)", (0.75, 0.77, 0.80)))
+
+    leg_rows = max(1, (len(shown_entries) + leg_cols - 1) // leg_cols)
+    legend_h = 28 + leg_rows * 28
+
+    canvas = Image.new("RGB", (canvas_w, header_h + ph * grid_rows + legend_h), (255, 255, 255))
+    draw = ImageDraw.Draw(canvas)
+    draw.rectangle([0, 0, canvas_w, header_h], fill=(30, 36, 48))
+    draw.text((18, 14), header, fill=(255, 255, 255), font=_get_font(18))
+
+    for i, panel in enumerate(panels):
+        c = i % grid_cols
+        r = i // grid_cols
+        canvas.paste(panel, (c * pw, header_h + r * ph))
+
+    ly = header_h + ph * grid_rows + 12
+    draw.text((18, ly), "Legend:", fill=(40, 45, 55), font=_get_font(14))
+    font_leg = _get_font(13)
+    col_w = (canvas_w - 110) // leg_cols
+    max_chars = max(24, (col_w - 30) // 8)
+    for idx, (label, rgb) in enumerate(shown_entries):
+        col = idx % leg_cols
+        row = idx // leg_cols
+        x = 95 + col * col_w
+        y = ly + row * 28
+        c = tuple(int(v * 255) for v in rgb)
+        draw.rectangle([x, y + 2, x + 16, y + 18], fill=c, outline=(40, 40, 40))
+        if len(label) <= max_chars:
+            short_label = label
+        elif label.endswith(")") and " (x" in label:
+            base, suffix = label.rsplit(" (x", 1)
+            suffix = f" (x{suffix}"
+            keep_len = max(8, max_chars - len(suffix) - 3)
+            short_label = base[:keep_len] + "..." + suffix
+        else:
+            short_label = label[: max_chars - 3] + "..."
+        draw.text((x + 24, y + 2), short_label, fill=(30, 35, 45), font=font_leg)
+
+    return canvas
+
+
 def render_view(
     assembly: MechAssembly,
     out_path: str | Path,
@@ -285,9 +490,14 @@ def render_view(
     size: tuple[int, int] = (800, 600),
     show_com: bool = False,
     tessellate_tolerance: float = 0.4,
+    hide_parts: Iterable[str] = (),
 ) -> Path:
     """Render a single orthographic view PNG of `assembly`."""
-    meshes, _ = _tessellate_assembly(assembly, tolerance=tessellate_tolerance)
+    meshes, _ = _tessellate_assembly(
+        assembly,
+        tolerance=tessellate_tolerance,
+        hide_parts=hide_parts,
+    )
     if not meshes:
         raise ValueError(f"Assembly '{assembly.name}' has no geometric parts to render")
 
@@ -315,9 +525,18 @@ def render_four_view(
     panel_size: tuple[int, int] = (640, 480),
     show_com: bool = True,
     tessellate_tolerance: float = 0.4,
+    hide_parts: Iterable[str] = (),
+    group_legend: bool = True,
+    max_legend_rows: int = 12,
+    views: ViewPreset | Sequence[ViewSpec] = "four",
 ) -> Path:
-    """Render a 4-view (Front / Right / Top / Isometric) PNG with color legend and metadata."""
-    meshes, legend_entries = _tessellate_assembly(assembly, tolerance=tessellate_tolerance)
+    """Render a multi-view PNG (default 4-view; supports `'four_left'` / `'six'` & `hide_parts`)."""
+    meshes, legend_entries = _tessellate_assembly(
+        assembly,
+        tolerance=tessellate_tolerance,
+        hide_parts=hide_parts,
+        group_legend=group_legend,
+    )
     if not meshes:
         raise ValueError(f"Assembly '{assembly.name}' has no geometric parts to render")
 
@@ -326,20 +545,13 @@ def render_four_view(
 
     all_v = np.vstack([m.vertices for m in meshes])
     span = all_v.max(axis=0) - all_v.min(axis=0)
-    has_proxy = any(inst.is_proxy for inst in assembly.instances if inst.part is not None)
-    mode_tag = "Proxy" if has_proxy else "Real STEP"
+    mode_tag = _format_mode_tag(assembly)
     header = title or (
         f"MechMake — {assembly.name} [{mode_tag}]  |  "
-        f"{span[0]:.1f} x {span[1]:.1f} x {span[2]:.1f} mm  |  {mass_rep.total_mass_g:.1f} g"
+        f"{span[0]:.1f} x {span[1]:.1f} x {span[2]:.1f} mm  |  {format_mass(mass_rep.total_mass_g)}"
     )
 
-    views: tuple[tuple[Vec3, str, Vec3], ...] = (
-        ((0.0, -1.0, 0.0), "Front (-Y)", (0.0, 0.0, 1.0)),
-        ((1.0, 0.0, 0.0), "Right (+X)", (0.0, 0.0, 1.0)),
-        ((0.0, 0.0, 1.0), "Top (+Z)", (0.0, 1.0, 0.0)),
-        ((1.0, -1.15, 0.85), "Isometric", (0.0, 0.0, 1.0)),
-    )
-
+    view_specs = _resolve_views(views)
     pw, ph = panel_size
     panels = [
         _rasterize_panel(
@@ -351,39 +563,122 @@ def render_four_view(
             up_hint=uh,
             com_mm=com_mm,
         )
-        for vd, vtitle, uh in views
+        for vd, vtitle, uh in view_specs
     ]
 
-    header_h = 52
-    cols = 3
-    rows = max(1, (len(legend_entries) + cols - 1) // cols)
-    legend_h = 28 + rows * 28
-
-    canvas = Image.new("RGB", (pw * 2, header_h + ph * 2 + legend_h), (255, 255, 255))
-    draw = ImageDraw.Draw(canvas)
-    draw.rectangle([0, 0, pw * 2, header_h], fill=(30, 36, 48))
-    draw.text((18, 14), header, fill=(255, 255, 255), font=_get_font(18))
-
-    canvas.paste(panels[0], (0, header_h))
-    canvas.paste(panels[1], (pw, header_h))
-    canvas.paste(panels[2], (0, header_h + ph))
-    canvas.paste(panels[3], (pw, header_h + ph))
-
-    ly = header_h + ph * 2 + 12
-    draw.text((18, ly), "Legend:", fill=(40, 45, 55), font=_get_font(14))
-    font_leg = _get_font(13)
-    col_w = (pw * 2 - 110) // cols
-    for idx, (label, rgb) in enumerate(legend_entries):
-        col = idx % cols
-        row = idx // cols
-        x = 95 + col * col_w
-        y = ly + row * 28
-        c = tuple(int(v * 255) for v in rgb)
-        draw.rectangle([x, y + 2, x + 16, y + 18], fill=c, outline=(40, 40, 40))
-        short_label = label if len(label) <= 40 else label[:37] + "..."
-        draw.text((x + 24, y + 2), short_label, fill=(30, 35, 45), font=font_leg)
+    grid_cols = 3 if len(panels) == 6 else 2
+    canvas = _compose_grid_image(
+        panels=panels,
+        header=header,
+        legend_entries=legend_entries,
+        grid_cols=grid_cols,
+        max_legend_rows=max_legend_rows,
+    )
 
     dest = Path(out_path)
     dest.parent.mkdir(parents=True, exist_ok=True)
+    canvas.save(dest)
+    return dest
+
+
+def render_zoom_view(
+    assembly: MechAssembly,
+    out_path: str | Path,
+    *,
+    target: str | Iterable[str],
+    padding_mm: float = 30.0,
+    view_dir: Vec3 | None = None,
+    up_hint: Vec3 = (0.0, 0.0, 1.0),
+    title: str | None = None,
+    panel_size: tuple[int, int] = (480, 360),
+    hide_parts: Iterable[str] = (),
+    show_com: bool = False,
+    tessellate_tolerance: float = 0.25,
+    views: ViewPreset | Sequence[ViewSpec] = "four",
+) -> Path:
+    """Render a zoomed 4-view (or single view when `view_dir` is set) focused on `target` parts."""
+    target_patterns = (target,) if isinstance(target, str) else tuple(target)
+    if not target_patterns:
+        raise ValueError("target must specify at least one instance name or glob pattern")
+
+    meshes, _ = _tessellate_assembly(
+        assembly,
+        tolerance=tessellate_tolerance,
+        hide_parts=hide_parts,
+        group_legend=True,
+    )
+    if not meshes:
+        raise ValueError(f"Assembly '{assembly.name}' has no geometric parts to render")
+
+    matched = [m for m in meshes if _matches_any(m.instance_name, m.part_id, target_patterns)]
+    if not matched:
+        available = ", ".join(m.instance_name for m in meshes[:10])
+        raise ValueError(
+            f"No visible parts matched zoom target {list(target_patterns)} in '{assembly.name}'. "
+            f"Sample instances: {available}"
+        )
+
+    tv = np.vstack([m.vertices for m in matched])
+    vmin = tv.min(axis=0) - float(padding_mm)
+    vmax = tv.max(axis=0) + float(padding_mm)
+    # 8 corners of the padded focus box so any camera direction frames the target cleanly
+    focus_corners = np.array(
+        [
+            [x, y, z]
+            for x in (vmin[0], vmax[0])
+            for y in (vmin[1], vmax[1])
+            for z in (vmin[2], vmax[2])
+        ],
+        dtype=np.float32,
+    )
+
+    com_mm = assembly.compute_mass_properties().center_of_mass_mm if show_com else None
+    dest = Path(out_path)
+    dest.parent.mkdir(parents=True, exist_ok=True)
+
+    if view_dir is not None:
+        img = _rasterize_panel(
+            meshes,
+            view_dir=view_dir,
+            title=title or f"Zoom: {', '.join(target_patterns)}",
+            width=panel_size[0],
+            height=panel_size[1],
+            up_hint=up_hint,
+            com_mm=com_mm,
+            focus_vertices=focus_corners,
+        )
+        img.save(dest)
+        return dest
+
+    view_specs = _resolve_views(views)
+    pw, ph = panel_size
+    panels = [
+        _rasterize_panel(
+            meshes,
+            view_dir=vd,
+            title=vtitle,
+            width=pw,
+            height=ph,
+            up_hint=uh,
+            com_mm=com_mm,
+            focus_vertices=focus_corners,
+        )
+        for vd, vtitle, uh in view_specs
+    ]
+
+    span = tv.max(axis=0) - tv.min(axis=0)
+    header = title or (
+        f"MechMake Zoom — {assembly.name} [{', '.join(target_patterns)}]  |  "
+        f"target {span[0]:.1f} x {span[1]:.1f} x {span[2]:.1f} mm"
+    )
+    target_legend = [(m.label, tuple(float(c) for c in m.rgb)) for m in matched]
+    grid_cols = 3 if len(panels) == 6 else 2
+    canvas = _compose_grid_image(
+        panels=panels,
+        header=header,
+        legend_entries=target_legend,
+        grid_cols=grid_cols,
+        max_legend_rows=6,
+    )
     canvas.save(dest)
     return dest

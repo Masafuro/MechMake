@@ -9,6 +9,7 @@ from mechmake._occt_patch import (
 from mechmake.assembly import (
     AssemblyInstance,
     BuildMode,
+    ConnectivityReport,
     ExportSummary,
     InterferenceHit,
     InterferenceReport,
@@ -41,7 +42,7 @@ from mechmake.registry import (
     DuplicatePartIdError,
     PartNotFoundError,
 )
-from mechmake.renderer import render_four_view, render_view
+from mechmake.renderer import format_mass, render_four_view, render_view, render_zoom_view
 from mechmake.spec import (
     FallbackSpec,
     FastenerRef,
@@ -70,6 +71,7 @@ __all__ = [
     "BomReport",
     "BuildMode",
     "CatalogRegistry",
+    "ConnectivityReport",
     "DuplicatePartIdError",
     "ExportSummary",
     "FallbackSpec",
@@ -96,6 +98,7 @@ __all__ = [
     "TransformSpec",
     "__version__",
     "apply_occt_single_thread_patch",
+    "format_mass",
     "get_default_registry",
     "get_occt_backend",
     "get_patched_occt_classes",
@@ -105,6 +108,7 @@ __all__ = [
     "load_spec",
     "render_four_view",
     "render_view",
+    "render_zoom_view",
     "reset_default_registry",
     "validate_part_dict",
 ]
