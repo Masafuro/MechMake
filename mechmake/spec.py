@@ -64,6 +64,7 @@ class FetchSpec:
     mode: Literal["direct_url", "manual"]
     url: str | None = None
     sha256: str | None = None
+    archive_member: str | None = None
     instructions: str | None = None
 
     @classmethod
@@ -72,6 +73,7 @@ class FetchSpec:
             mode=data["mode"],
             url=data.get("url"),
             sha256=data.get("sha256"),
+            archive_member=data.get("archive_member"),
             instructions=data.get("instructions"),
         )
 

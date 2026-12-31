@@ -62,7 +62,18 @@ Linux コンテナ（特に WSL2 Docker）環境では、`build123d` 内部の O
 
 ---
 
-## 4. ローカル Python 環境で開発する場合（Docker 不使用）
+## 4. ローカル作業ディレクトリ（すべて `.gitignore` 対象）
+
+| パス | 用途 |
+|---|---|
+| `cache/step/<namespace>/<slug>/<file>` | 公式 STEP の正規キャッシュ配置先（`direct_url` 自動保存先・手動配置先） |
+| `local_catalog/` | 案件固有や非公開の `part.yaml` ＋ ローカル STEP オーバーレイ（`catalog/` より優先） |
+| `cache/samples/` | `inspect_step()` による新レシピ検証用の生 STEP 一時置き場 |
+| `outputs/` | ビルド成果物（STEP / GLB / 3DP STL / BOM / 4面図 PNG）の出力先 |
+
+---
+
+## 5. ローカル Python 環境で開発する場合（Docker 不使用）
 
 すでにローカルに Python 3.10〜3.12 と `build123d` 実行環境がある場合は、通常の Python パッケージとしてそのままインストールできます。
 

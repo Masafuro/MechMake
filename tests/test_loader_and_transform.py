@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import http.server
+import threading
+import zipfile
 from pathlib import Path
 from typing import Any
 
@@ -394,6 +397,70 @@ def test_inspect_step_includes_subshapes_and_rotation(tmp_path: Path) -> None:
     assert len(rep.subshapes) == 1
     assert rep.suggested_transforms["min_corner"]["rotation_deg"] == [90.0, 0.0, 0.0]
     assert "Topology" in rep.format_summary()
+
+
+def test_direct_url_zip_archive_member_extraction(tmp_path: Path) -> None:
+    """Verify direct_url downloads a ZIP archive, extracts archive_member, and checks SHA-256."""
+    raw_step = _export_raw_box_step(tmp_path / "src.step", (25.0, 15.0, 10.0), (5.0, 5.0, 5.0))
+    step_bytes = raw_step.read_bytes()
+    expected_sha = hashlib.sha256(step_bytes).hexdigest()
+
+    serve_dir = tmp_path / "www"
+    serve_dir.mkdir()
+    zip_path = serve_dir / "vendor_cad.zip"
+    with zipfile.ZipFile(zip_path, "w") as zf:
+        zf.writestr("README.txt", "vendor readme")
+        zf.writestr("STEP/part_v1.step", step_bytes)
+
+    class _QuietHandler(http.server.SimpleHTTPRequestHandler):
+        def __init__(self, *args: Any, **kwargs: Any) -> None:
+            super().__init__(*args, directory=str(serve_dir), **kwargs)
+
+        def log_message(self, format: str, *args: Any) -> None:  # noqa: A002
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _QuietHandler)
+    port = server.server_address[1]
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+
+    try:
+        catalog_dir = tmp_path / "catalog"
+        cache_dir = tmp_path / "cache"
+        _write_yaml(
+            catalog_dir / "step" / "vendor" / "zipped_part" / "part.yaml",
+            {
+                "id": "vendor:zipped_part",
+                "name": "Zipped STEP Part",
+                "vendor": "VENDOR",
+                "category": "enclosure",
+                "source": {
+                    "type": "step",
+                    "file": "model.step",
+                    "fetch": {
+                        "mode": "direct_url",
+                        "url": f"http://127.0.0.1:{port}/vendor_cad.zip",
+                        "archive_member": "STEP/part_v1.step",
+                        "sha256": expected_sha,
+                    },
+                    "transform": {"anchor": "min_corner"},
+                    "fallback": {
+                        "shape": "box",
+                        "size_mm": [25.0, 15.0, 10.0],
+                        "anchor": "min_corner",
+                    },
+                },
+            },
+        )
+        reg = CatalogRegistry([catalog_dir], cache_dir=cache_dir)
+        loaded = load_part("vendor:zipped_part", registry=reg, fetch=True, allow_proxy=False)
+        assert loaded.is_proxy is False
+        assert loaded.source_file == reg.canonical_step_cache_path(reg.get("vendor:zipped_part"))
+        bb = loaded.part.bounding_box()
+        assert (bb.size.X, bb.size.Y, bb.size.Z) == pytest.approx((25.0, 15.0, 10.0), abs=1e-3)
+    finally:
+        server.shutdown()
+        server.server_close()
 
 
 def test_public_exports_present() -> None:

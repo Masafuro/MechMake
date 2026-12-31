@@ -97,7 +97,12 @@
             "sha256": {
               "type": "string",
               "pattern": "^[a-fA-F0-9]{64}$",
-              "description": "Optional SHA-256 checksum for verifying a downloaded STEP file."
+              "description": "Optional SHA-256 checksum for verifying the resolved STEP file."
+            },
+            "archive_member": {
+              "type": "string",
+              "minLength": 1,
+              "description": "Optional member path inside a downloaded ZIP archive to extract as the cached STEP file (e.g., 'STEP/XL430-W250.step')."
             },
             "instructions": {
               "type": "string",
@@ -196,7 +201,7 @@
           "items": { "type": "number", "minimum": 0, "maximum": 1 },
           "minItems": 3,
           "maxItems": 4,
-          "description": "RGB or RGBA color in [0.0, 1.0] range for rendering."
+          "description": "Representative RGB or RGBA part-identification color in [0.0, 1.0] used for 4-view renders, legends, and fallback proxies."
         }
       }
     },

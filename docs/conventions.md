@@ -52,6 +52,23 @@ Raw STEP
 - そのため、公式 STEP 未配置（Proxy）で組んだアセンブリへ後から公式 STEP を配置しても、**外形・Joint 位置がズレません**。
 - 将来の `mechmake inspect` 検査ツールでは、生 STEP の BBox・推奨 `transform` 出力に加え、**「`transform` 適用後 STEP の BBox」と「`fallback` BBox」の自動整合チェック**を行います。
 
+### コネクタ突出・機能基準面の扱い（実 STEP 運用規約）
+実基板（Micro-USB / USB-C 突出）やアクチュエータ（フランジ面とシャフト端の段差）では、「全体の外形最小角（`min_corner`）」と「機械的な取付基準（基板角・フランジ面）」がズレることがあります。
+
+- **外形基準で十分な場合**：`anchor: "min_corner"` / `"bottom_center"` のみで統一（Proxy と自動一致）。
+- **取付基準を厳密に合わせたい場合**：`inspect_step()` が出力する **子要素（ソリッド）別 BBox** から基板本体・フランジ面・シャフト軸の座標を読み取り、`offset_mm` または `joints` 座標へ反映します。
+
+### ZIP アーカイブ配布への対応（`source.fetch.archive_member`）
+Raspberry Pi・ROBOTIS 等の公式直リンクが `.zip` 配布（内部に `.step` と図面 PDF 等を同梱）の場合、`source.fetch.archive_member` に ZIP 内の対象 STEP パスを指定することで、初回フェッチ時に対象ファイルのみを安全に展開してキャッシュへ保存できます（`sha256` は展開後のキャッシュ済み STEP に対して検証します）。
+
+### パーツ識別色（`physical.color`）のポリシー
+実 STEP には「一部ソリッドだけ着色済み」「完全に無着色」のデータが混在します。そのため `physical.color` は **4面図・凡例・Proxy でパーツ種別を一目で識別するための代表色** として定義し、ローダーがパーツ単位で付与します（実 STEP 側の部分色と分離して管理します）。
+
+### 2段階ビルドとパフォーマンス規約
+実基板 STEP（80ソリッド・2,000面超）を複数含むアセンブリでは、Proxy モード（0.03秒）と実 STEP モードで外形・配置が `0.001 mm` 未満で一致します。
+- **高速反復フェーズ（Proxy モード）**：配置・Joint・BOM・粗干渉をミリ秒単位で反復。
+- **最終検証フェーズ（実 STEP フルモード）**：精密干渉チェック（O(N) 事前 `bounding_box(optimal=False)` 粗判定 → 接触候補のみ B-rep 交差）、全体 STEP / GLB（`linear_deflection` 制御）、4面図 PNG を出力。
+
 ---
 
 ## 4. Joint 定義の役割分担（Layer 1〜4）

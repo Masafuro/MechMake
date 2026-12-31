@@ -43,7 +43,9 @@ def test_valid_step_part_with_transform_and_fallback(
             "file": "model.step",
             "official_url": "https://www.takachi-el.co.jp/products/SW",
             "fetch": {
-                "mode": "manual",
+                "mode": "direct_url",
+                "url": "https://example.com/sw100.zip",
+                "archive_member": "STEP/SW-100B.step",
                 "instructions": "Download STEP AP214 from the official product page.",
             },
             "transform": {

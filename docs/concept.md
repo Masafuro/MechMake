@@ -210,13 +210,17 @@ required_fasteners:
 - **パフォーマンス**：15パーツのアセンブリ生成 `0.17秒` ＋ 総当たり干渉チェック `0.05秒` ＋ STEP/STL/GLB/PNG出力込み `1.17秒` で完了。実用上まったく問題ない速度。
 - **色保持とレンダリング**：現行 `build123d-mcp` の `model.glb` はSTL経由で単色化される。自前レンダラ（または `build123d` ネイティブ `export_gltf()`）によりパーツ別カラー＋陰影＋輪郭線を維持できる。
 
-### 5.2 Phase 0 自己完結 Docker 基盤（`build123d 0.15.0`）での確認・更新
+### 5.2 Phase 0 自己完結 Docker 基盤 ＆ 実 STEP 7点検証（`build123d 0.15.0`）での確認・更新
 - **完全自己完結の Docker 基盤**：ローカル専用の `build123d-mcp` ブリッジには依存せず、リポジトリ同梱の `Dockerfile` / `compose.yaml` / `Makefile`（Python 3.12 + `build123d>=0.14.0,<0.16`）だけで誰でもビルド・テストを再現できる構成を確立（詳細は [docs/development.md](development.md)）。
 - **OCCT バックエンド両対応パッチ（`nanocct` / `OCP`）**：
   - `build123d 0.15.0` は OCCT バインディングを `OCP` から `nanocct`（`nanobind` ベース）へ移行したが、内部の Boolean 演算は引き続き `SetRunParallel(True)` を呼び出す。
   - `mechmake/_occt_patch.py` により `import mechmake` 時に `nanocct` / `OCP` の両方で `SetRunParallel(False)` を強制し、`atexit` で復元することで WSL2 Docker デッドロック回避と `nanobind` 終了時のリーク警告ゼロを両立した。
 - **Joint API**：`Joint.connect_to()` ではなく **`parent_joint.attach(child_joint)`** を採用（非推奨警告なしを確認済み）。
-- **座標系・STEP 非破壊正規化規約**：生 STEP は改変せず `part.yaml` の `source.transform`（`scale` → `rotation_deg` → `anchor` → `offset_mm`）で正規化する（詳細は [docs/conventions.md](conventions.md)）。
+- **座標系・STEP 非破壊正規化規約**：生 STEP は改変せず `part.yaml` の `source.transform`（`scale` → `rotation_deg` → `anchor` → `offset_mm`）で正規化する。実在メーカー STEP 5点（121ソリッド・3,800面超）の統合テストで Proxy との誤差 `<= 0.0004 mm` を実証済み（詳細は [docs/conventions.md](conventions.md)）。
+- **実 STEP パフォーマンス知見（2段階ビルド ＆ O(N) 粗判定）**：
+  - `bounding_box()` の既定 `optimal=True` を O(N²) 回呼ぶと非干渉でも数秒かかるため、干渉チェックの粗判定は **O(N) で事前計算した `bounding_box(optimal=False)`** を必須とする。
+  - Proxy モード（0.03秒）での高速反復と、実 STEP モードでの最終検証・出力（GLB テッセレーション精度制御込み）の2段階運用を採用する。
+- **軽量4面図レンダラ（追加依存ゼロ）**：OpenGL / VTK 等の重い描画依存を入れず、`build123d` テッセレーション ＋ `numpy` Zバッファ ＋ 輪郭/稜線抽出 ＋ `Pillow`（＋日本語フォント）のみで、スマホ即確認できる 50KB 級の色分け・陰影・凡例付き4面図 PNG をヘッドレス生成できることを実証済み。
 
 ---
 

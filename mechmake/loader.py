@@ -4,9 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import shutil
 import sys
 import urllib.parse
 import urllib.request
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 from types import ModuleType
@@ -97,6 +99,23 @@ def _verify_sha256(path: Path, expected: str | None) -> None:
         )
 
 
+def _extract_zip_member(zip_path: Path, member: str, out_path: Path) -> None:
+    """Safely extract a single named member from a ZIP archive without path traversal."""
+    with zipfile.ZipFile(zip_path, "r") as zf:
+        try:
+            info = zf.getinfo(member)
+        except KeyError as exc:
+            available = ", ".join(zf.namelist()[:10])
+            raise FileNotFoundError(
+                f"Archive member '{member}' not found in {zip_path.name}. "
+                f"Sample entries: {available}"
+            ) from exc
+        if info.is_dir():
+            raise ValueError(f"Archive member '{member}' is a directory, expected a STEP file")
+        with zf.open(info, "r") as src, out_path.open("wb") as dst:
+            shutil.copyfileobj(src, dst, length=65536)
+
+
 def _fetch_direct_step(spec: PartSpec, dest: Path, *, timeout_sec: float = 30.0) -> Path:
     fetch = spec.source.fetch
     if fetch is None or fetch.mode != "direct_url" or not fetch.url:
@@ -109,20 +128,28 @@ def _fetch_direct_step(spec: PartSpec, dest: Path, *, timeout_sec: float = 30.0)
         )
 
     dest.parent.mkdir(parents=True, exist_ok=True)
+    download_path = dest.with_suffix(dest.suffix + ".download")
     tmp_path = dest.with_suffix(dest.suffix + ".tmp")
     req = urllib.request.Request(fetch.url, headers={"User-Agent": "MechMake/0.1"})
     try:
-        with urllib.request.urlopen(req, timeout=timeout_sec) as resp, tmp_path.open("wb") as out:
-            while True:
-                chunk = resp.read(65536)
-                if not chunk:
-                    break
-                out.write(chunk)
+        with (
+            urllib.request.urlopen(req, timeout=timeout_sec) as resp,
+            download_path.open("wb") as out,
+        ):
+            shutil.copyfileobj(resp, out, length=65536)
+
+        if fetch.archive_member:
+            _extract_zip_member(download_path, fetch.archive_member, tmp_path)
+            download_path.unlink()
+        else:
+            download_path.replace(tmp_path)
+
         _verify_sha256(tmp_path, fetch.sha256)
         tmp_path.replace(dest)
     except Exception:
-        if tmp_path.exists():
-            tmp_path.unlink()
+        for p in (download_path, tmp_path):
+            if p.exists():
+                p.unlink()
         raise
     return dest
 
