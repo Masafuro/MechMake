@@ -1,0 +1,37 @@
+id: "generic:vesa_mount_100"
+name: "VESA 100x100 to 4040 Aluminum Monitor Bracket"
+vendor: "GENERIC"
+part_number: "VESA-100-4040"
+category: "mount"
+description: "6mm aluminum VESA 100x100 mounting plate bolting onto 4040 monitor crossbars (Z=0..6mm)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.18, 0.20, 0.24]
+
+required_fasteners:
+  - part_id: "misumi:hntt8_8"
+    qty: 2
+    note: "M8 T-nuts anchoring VESA plate to 4040 monitor arm"
+  - part_id: "jis:shcs_m8"
+    qty: 2
+    params:
+      length: 16
+    note: "M8x16 bolts for VESA plate"
+  - part_id: "jis:shcs_m4"
+    qty: 4
+    params:
+      length: 12
+    note: "M4x12 VESA 100x100 monitor bolts"
+
+procurement:
+  suppliers:
+    - name: "Sim-Lab / Amazon"
+      sku: "VESA-100-4040"
+      approx_price_jpy: 1400
+      region: "JP"

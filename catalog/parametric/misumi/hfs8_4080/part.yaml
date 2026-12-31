@@ -1,0 +1,24 @@
+id: "misumi:hfs8_4080"
+name: "MISUMI HFS8-4080 Heavy Aluminum Extrusion (40x80mm)"
+vendor: "MISUMI"
+part_number: "HFS8-4080-{length}"
+category: "frame"
+description: "40x80mm 8-series heavy-duty T-slot aluminum extrusion (X=-20..+20, Y=-40..+40, Z=0..length). Standard sim-rig main beam & steering upright."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    length: 1000
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.22, 0.24, 0.28]
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HFS8-4080"
+      approx_price_jpy: 2600
+      region: "JP"

@@ -1,0 +1,29 @@
+id: "misumi:hfc8_4040"
+name: "MISUMI HFC8-4040 End Cap (4040 Extrusion)"
+vendor: "MISUMI"
+part_number: "HFC8-4040-B"
+category: "frame"
+description: "Protective black ABS end cap for 40x40mm aluminum extrusion cut faces (Z = 0..3 mm)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 5.0
+  color: [0.14, 0.15, 0.18]
+
+joints:
+  mount:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HFC8-4040-B"
+      approx_price_jpy: 70
+      region: "JP"

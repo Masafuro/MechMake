@@ -1,0 +1,21 @@
+id: "jis:shcs_m6"
+name: "JIS M6 Socket Head Cap Screw"
+vendor: "JIS"
+part_number: "SHCS-M6-{length}"
+category: "fastener"
+description: "JIS B 1176 M6 hex socket head cap screw (standard for sim wheelbases, pedals, and bucket seat mounts)."
+
+source:
+  type: "bom_only"
+  default_params:
+    length: 16
+
+physical:
+  mass_g: 5.2
+
+procurement:
+  suppliers:
+    - name: "MonotaRO / MISUMI"
+      sku: "SHCS-M6"
+      approx_price_jpy: 15
+      region: "JP"

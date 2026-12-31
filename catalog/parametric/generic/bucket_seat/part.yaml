@@ -1,0 +1,22 @@
+id: "generic:bucket_seat"
+name: "FIA-Style GT3 Full Bucket Seat with Side Brackets"
+vendor: "GENERIC"
+part_number: "SIM-SEAT-GT3-FIA"
+category: "other"
+description: "Reference FIA-style full bucket racing seat with steel L-brackets seated at Z=0, facing +X."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 9500.0
+  color: [0.16, 0.17, 0.20]
+
+procurement:
+  suppliers:
+    - name: "Bride / Sparco / OMP (Reference)"
+      sku: "GT3-BUCKET-SEAT"
+      approx_price_jpy: 48000
+      region: "GLOBAL"

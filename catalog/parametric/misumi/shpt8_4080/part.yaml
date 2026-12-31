@@ -1,0 +1,39 @@
+id: "misumi:shpt8_4080"
+name: "4080 Upright Heavy Aluminum Gusset Plate (6-Bolt M8)"
+vendor: "MISUMI"
+part_number: "SHPT8-4080-T{thickness}"
+category: "bracket"
+description: "6mm thick CNC aluminum sandwich gusset plate locking 4080 steering uprights to 4080 main base rails (6x M8 bolts)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    width: 160
+    height: 160
+    thickness: 6
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.16, 0.18, 0.22]
+
+required_fasteners:
+  - part_id: "misumi:hntt8_8"
+    qty: 6
+    note: "M8 T-slot nuts for 4080 gusset plate"
+  - part_id: "jis:shcs_m8"
+    qty: 6
+    params:
+      length: 16
+    note: "M8x16 bolts for 4080 gusset plate"
+  - part_id: "jis:washer_m8"
+    qty: 6
+    note: "M8 flat washers for gusset plate"
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "SHPT8-160x160"
+      approx_price_jpy: 980
+      region: "JP"

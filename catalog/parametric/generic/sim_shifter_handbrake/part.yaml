@@ -1,0 +1,22 @@
+id: "generic:sim_shifter_handbrake"
+name: "Sequential Shifter + Hydraulic Handbrake Pod"
+vendor: "GENERIC"
+part_number: "SIM-SEQ-HB"
+category: "other"
+description: "Reference GT3 sequential shifter and upright handbrake combo mounted at Z=0."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 2800.0
+  color: [0.22, 0.24, 0.28]
+
+procurement:
+  suppliers:
+    - name: "Heusinkveld / Fanatec / MOZA (Reference)"
+      sku: "SIM-SEQ-HB"
+      approx_price_jpy: 42000
+      region: "GLOBAL"

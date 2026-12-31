@@ -1,0 +1,19 @@
+id: "jis:washer_m8"
+name: "Flat Washer M8 (JIS B 1256)"
+vendor: "JIS"
+part_number: "WASHER-M8"
+category: "fastener"
+description: "Heavy-duty stainless M8 flat washer (OD 17mm, t=1.6mm) for gusset plates and structural sim rig joints."
+
+source:
+  type: "bom_only"
+
+physical:
+  mass_g: 1.8
+
+procurement:
+  suppliers:
+    - name: "MonotaRO / MISUMI"
+      sku: "WASHER-M8-SUS"
+      approx_price_jpy: 8
+      region: "JP"

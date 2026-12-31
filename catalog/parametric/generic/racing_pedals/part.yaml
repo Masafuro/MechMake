@@ -1,0 +1,22 @@
+id: "generic:racing_pedals"
+name: "Load-Cell 3-Pedal Sim Racing Set (100kg Brake)"
+vendor: "GENERIC"
+part_number: "SIM-PEDALS-LC100"
+category: "other"
+description: "Reference 100kg load-cell 3-pedal set (clutch, brake, throttle) on heel baseplate (Z=0, pedal faces facing -X)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 5200.0
+  color: [0.30, 0.33, 0.38]
+
+procurement:
+  suppliers:
+    - name: "Heusinkveld / Fanatec / MOZA (Reference)"
+      sku: "LC-3PEDAL"
+      approx_price_jpy: 78000
+      region: "GLOBAL"

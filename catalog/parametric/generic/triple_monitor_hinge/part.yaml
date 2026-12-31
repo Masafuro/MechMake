@@ -1,0 +1,35 @@
+id: "generic:triple_monitor_hinge"
+name: "4040 Triple-Monitor Pivot Hinge Bracket (M8)"
+vendor: "GENERIC"
+part_number: "SIM-HINGE-4040-M8"
+category: "bracket"
+description: "Heavy aluminum pivot hinge joining center monitor beam to angled side monitor arms (0..90 deg)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.18, 0.20, 0.24]
+
+required_fasteners:
+  - part_id: "misumi:hntt8_8"
+    qty: 4
+    note: "M8 T-nuts for triple monitor hinge"
+  - part_id: "jis:shcs_m8"
+    qty: 4
+    params:
+      length: 16
+    note: "M8x16 locking bolts for triple monitor hinge"
+  - part_id: "jis:washer_m8"
+    qty: 4
+    note: "M8 washers for triple monitor hinge"
+
+procurement:
+  suppliers:
+    - name: "Sim-Lab / MISUMI"
+      sku: "HINGE-4040-HD"
+      approx_price_jpy: 1200
+      region: "JP"

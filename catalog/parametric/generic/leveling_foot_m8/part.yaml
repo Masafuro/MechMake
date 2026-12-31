@@ -1,0 +1,33 @@
+id: "generic:leveling_foot_m8"
+name: "Heavy-Duty M8 Anti-Vibration Leveling Foot (dia 40mm)"
+vendor: "GENERIC"
+part_number: "LVLFOOT-D{diameter_mm}-H{height_mm}-M8"
+category: "mount"
+description: "Heavy-duty rubber-padded M8 leveling foot for 4040/4080 sim rigs (floor Z=0, mounting top Z=height_mm)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    diameter_mm: 40
+    height_mm: 30
+
+physical:
+  mass_g: 65.0
+  color: [0.14, 0.15, 0.17]
+
+required_fasteners:
+  - part_id: "misumi:hntt8_8"
+    qty: 1
+    note: "M8 T-slot nut anchoring leveling foot"
+  - part_id: "jis:washer_m8"
+    qty: 1
+    note: "M8 lock washer for leveling foot"
+
+procurement:
+  suppliers:
+    - name: "MISUMI / MonotaRO"
+      sku: "AJL40-M8"
+      approx_price_jpy: 320
+      region: "JP"

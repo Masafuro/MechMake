@@ -1,0 +1,21 @@
+id: "jis:shcs_m4"
+name: "JIS M4 Socket Head Cap Screw (VESA Standard)"
+vendor: "JIS"
+part_number: "SHCS-M4-{length}"
+category: "fastener"
+description: "JIS B 1176 M4 socket head cap screw (standard VESA 100x100 monitor mounting bolt)."
+
+source:
+  type: "bom_only"
+  default_params:
+    length: 12
+
+physical:
+  mass_g: 2.0
+
+procurement:
+  suppliers:
+    - name: "MonotaRO / MISUMI"
+      sku: "SHCS-M4"
+      approx_price_jpy: 10
+      region: "JP"

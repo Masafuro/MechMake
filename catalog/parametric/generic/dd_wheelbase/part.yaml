@@ -1,0 +1,22 @@
+id: "generic:dd_wheelbase"
+name: "15Nm Direct-Drive Wheelbase + 300mm GT3 Wheel"
+vendor: "GENERIC"
+part_number: "SIM-DD15-GT300"
+category: "actuator"
+description: "Reference 15Nm Direct-Drive sim wheelbase (base Z=0) with quick-release shaft and 300mm GT3 butterfly steering wheel facing -X."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 8500.0
+  color: [0.18, 0.20, 0.25]
+
+procurement:
+  suppliers:
+    - name: "Fanatec / MOZA / Simucube (Reference)"
+      sku: "DD15-GT3"
+      approx_price_jpy: 125000
+      region: "GLOBAL"
