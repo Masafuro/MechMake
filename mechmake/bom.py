@@ -10,6 +10,7 @@ from pathlib import Path
 from typing import Any
 
 from mechmake.assembly import MechAssembly
+from mechmake.loader import load_part
 from mechmake.registry import CatalogRegistry, PartNotFoundError
 from mechmake.spec import PartSpec
 
@@ -160,7 +161,7 @@ class BomReport:
             "",
             f"- **品目数 (Unique SKUs)**: {self.total_unique_skus}",
             f"- **総部品点数 (Total Pieces)**: {self.total_piece_count}",
-            f"- **概算総質量**: {self.total_mass_g:.1f} g",
+            f"- **概算総質量**: {_format_bom_mass(self.total_mass_g)}",
             f"- **概算合計金額**: ¥{self.approx_total_jpy:,.0f}",
             "",
         ]
@@ -248,6 +249,14 @@ class _BomAccumulator:
         )
 
 
+def _format_bom_mass(mass_g: float) -> str:
+    if abs(mass_g) >= 10000.0:
+        return f"{mass_g / 1000.0:.1f} kg"
+    if abs(mass_g) >= 1000.0:
+        return f"{mass_g / 1000.0:.2f} kg"
+    return f"{mass_g:.1f} g"
+
+
 def _primary_supplier(spec: PartSpec) -> tuple[str | None, str | None, float | None]:
     if not spec.suppliers:
         return (None, None, None)
@@ -270,6 +279,22 @@ class BomGenerator:
     def generate(self, assembly: MechAssembly) -> BomReport:
         buckets: dict[tuple[str, str | None], _BomAccumulator] = {}
         warnings: list[str] = []
+        fastener_mass_cache: dict[tuple[str, tuple[tuple[str, Any], ...]], float | None] = {}
+
+        def _resolve_fastener_mass(f_spec: PartSpec, params: dict[str, Any]) -> float | None:
+            if f_spec.physical.mass_g is not None:
+                return f_spec.physical.mass_g
+            if f_spec.source.type != "parametric" or f_spec.physical.density_g_cm3 is None:
+                return None
+            resolved = f_spec.resolve_params(params)
+            cache_key = (f_spec.id, tuple(sorted(resolved.items())))
+            if cache_key not in fastener_mass_cache:
+                try:
+                    loaded = load_part(f_spec.id, registry=self.registry, **resolved)
+                    fastener_mass_cache[cache_key] = loaded.mass_g
+                except ImportError:
+                    fastener_mass_cache[cache_key] = None
+            return fastener_mass_cache[cache_key]
 
         def _add_entry(
             spec: PartSpec,
@@ -353,7 +378,7 @@ class BomGenerator:
                     f_pn,
                     f_qty,
                     is_fastener=True,
-                    unit_mass_g=f_spec.physical.mass_g,
+                    unit_mass_g=_resolve_fastener_mass(f_spec, fref.params),
                     used_by=parent_label,
                     note=fref.note,
                 )

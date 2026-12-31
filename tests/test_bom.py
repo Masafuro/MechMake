@@ -218,3 +218,57 @@ def test_bom_cycle_detection_and_missing_fastener_modes(tmp_path: Path) -> None:
     non_strict = BomGenerator.from_assembly(asm_missing, strict=False)
     assert len(non_strict.warnings) == 1
     assert any(i.part_id == "demo:ghost_bolt" and i.qty == 3 for i in non_strict.items)
+
+
+def test_bom_computes_mass_for_parametric_density_fasteners(tmp_path: Path) -> None:
+    """BUG-003: Parametric density-only fasteners expanded via required_fasteners get mass_g."""
+    pytest.importorskip("build123d")
+    cat = tmp_path / "catalog"
+    bolt_dir = cat / "parametric" / "jis" / "demo_bolt"
+    write_yaml(
+        bolt_dir / "part.yaml",
+        {
+            "id": "jis:demo_bolt",
+            "name": "Demo Parametric Bolt",
+            "vendor": "JIS",
+            "part_number": "BOLT-{length}",
+            "category": "fastener",
+            "source": {
+                "type": "parametric",
+                "file": "model.py",
+                "default_params": {"length": 10.0},
+            },
+            "physical": {"density_g_cm3": 7.85},
+        },
+    )
+    (bolt_dir / "model.py").write_text(
+        "import build123d as b3d\n"
+        "def build(length: float = 10.0):\n"
+        "    return b3d.Box(10.0, 10.0, float(length))\n",
+        encoding="utf-8",
+    )
+
+    write_yaml(
+        cat / "bom_only" / "demo" / "bkt" / "part.yaml",
+        {
+            "id": "demo:bkt",
+            "name": "Bracket Using Parametric Bolt",
+            "vendor": "DEMO",
+            "category": "bracket",
+            "source": {"type": "bom_only"},
+            "physical": {"mass_g": 15.0},
+            "required_fasteners": [
+                {"part_id": "jis:demo_bolt", "qty": 4, "params": {"length": 20}},
+            ],
+        },
+    )
+
+    reg = CatalogRegistry([cat], cache_dir=tmp_path / "cache")
+    asm = MechAssembly("fastener_mass_test", registry=reg)
+    asm.add("demo:bkt", name="b1")
+    report = BomGenerator.from_assembly(asm)
+
+    bolt_item = next(i for i in report.items if i.part_id == "jis:demo_bolt")
+    # Volume = 10*10*20 = 2000 mm^3 = 2 cm^3 -> unit mass = 15.7 g, total (x4) = 62.8 g
+    assert bolt_item.unit_mass_g == pytest.approx(15.7, rel=1e-3)
+    assert bolt_item.total_mass_g == pytest.approx(62.8, rel=1e-3)

@@ -300,3 +300,123 @@ def test_public_exports_present() -> None:
     assert callable(mechmake.get_default_registry)
     assert callable(mechmake.reset_default_registry)
     assert mechmake.CatalogRegistry is CatalogRegistry
+
+
+def test_revolute_joint_accepts_negative_angles_by_default(tmp_path: Path) -> None:
+    """BUG-006: RevoluteJoint without angular_range accepts negative angles such as -45 deg."""
+    cat = tmp_path / "catalog"
+    base_dir = cat / "parametric" / "demo" / "rotor_base"
+    write_yaml(
+        base_dir / "part.yaml",
+        {
+            "id": "demo:rotor_base",
+            "name": "Rotor Base",
+            "vendor": "DEMO",
+            "category": "actuator",
+            "source": {"type": "parametric", "file": "model.py"},
+            "joints": {
+                "shaft": {"type": "revolute", "origin": [0.0, 0.0, 10.0], "axis": [0.0, 0.0, 1.0]},
+                "limited": {
+                    "type": "revolute",
+                    "origin": [0.0, 0.0, 10.0],
+                    "axis": [0.0, 0.0, 1.0],
+                    "angular_range": [0.0, 90.0],
+                },
+            },
+        },
+    )
+    (base_dir / "model.py").write_text(
+        "import build123d as b3d\ndef build():\n    return b3d.Box(20.0, 20.0, 10.0)\n",
+        encoding="utf-8",
+    )
+
+    arm_dir = cat / "parametric" / "demo" / "rotor_arm"
+    write_yaml(
+        arm_dir / "part.yaml",
+        {
+            "id": "demo:rotor_arm",
+            "name": "Rotor Arm",
+            "vendor": "DEMO",
+            "category": "mount",
+            "source": {"type": "parametric", "file": "model.py"},
+            "joints": {"hub": {"type": "rigid", "origin": [0.0, 0.0, 0.0]}},
+        },
+    )
+    (arm_dir / "model.py").write_text(
+        "import build123d as b3d\n"
+        "def build():\n"
+        "    align = (b3d.Align.MIN, b3d.Align.CENTER, b3d.Align.MIN)\n"
+        "    return b3d.Box(30.0, 6.0, 4.0, align=align)\n",
+        encoding="utf-8",
+    )
+
+    reg = CatalogRegistry([cat], cache_dir=tmp_path / "cache")
+    base = load_part("demo:rotor_base", registry=reg)
+    arm = load_part("demo:rotor_arm", registry=reg)
+
+    # Must accept negative angle cleanly without raising ValueError!
+    base.joints["shaft"].attach(arm.joints["hub"], angle=-45.0)
+    assert arm.part.bounding_box().min.Y < -10.0
+
+    # Explicit angular_range in YAML must still be enforced.
+    arm2 = load_part("demo:rotor_arm", registry=reg)
+    with pytest.raises(ValueError, match="angle"):
+        base.joints["limited"].attach(arm2.joints["hub"], angle=-10.0)
+
+
+def test_oriented_linear_joint_all_four_faces_outward(tmp_path: Path) -> None:
+    """BUG-004: 2020/4040 LinearJoints orient child parts outward on all 4 T-slot faces."""
+    from mechmake import MechAssembly
+    from mechmake.registry import REPO_ROOT
+
+    cat = tmp_path / "local_cat"
+    lug_dir = cat / "parametric" / "demo" / "slot_lug"
+    write_yaml(
+        lug_dir / "part.yaml",
+        {
+            "id": "demo:slot_lug",
+            "name": "Outward Slot Lug",
+            "vendor": "DEMO",
+            "category": "mount",
+            "source": {"type": "parametric", "file": "model.py"},
+            "joints": {"mount": {"type": "rigid", "origin": [0.0, 0.0, 0.0]}},
+        },
+    )
+    # Protrudes in +X (0..12 mm) from its mount origin -> must always point OUTWARD from the slot!
+    (lug_dir / "model.py").write_text(
+        "import build123d as b3d\n"
+        "def build():\n"
+        "    align = (b3d.Align.MIN, b3d.Align.CENTER, b3d.Align.CENTER)\n"
+        "    return b3d.Box(12.0, 8.0, 8.0, align=align)\n",
+        encoding="utf-8",
+    )
+
+    reg = CatalogRegistry([REPO_ROOT / "catalog", cat], cache_dir=tmp_path / "cache")
+    for frame_id, half_w in (("misumi:hfs5_2020", 10.0), ("misumi:hfs8_4040", 20.0)):
+        asm = MechAssembly(f"test_{frame_id}", registry=reg)
+        asm.add(frame_id, name="beam", length=120.0)
+        for slot in ("slot_px", "slot_nx", "slot_py", "slot_ny"):
+            inst = asm.attach(
+                "beam",
+                slot,
+                "demo:slot_lug",
+                "mount",
+                name=f"lug_{slot}",
+                position=60.0,
+            )
+            bb = inst.part.bounding_box()
+            if slot == "slot_px":
+                assert bb.min.X == pytest.approx(half_w, abs=1e-3)
+                assert bb.max.X == pytest.approx(half_w + 12.0, abs=1e-3)
+            elif slot == "slot_nx":
+                assert bb.max.X == pytest.approx(-half_w, abs=1e-3)
+                assert bb.min.X == pytest.approx(-half_w - 12.0, abs=1e-3)
+            elif slot == "slot_py":
+                assert bb.min.Y == pytest.approx(half_w, abs=1e-3)
+                assert bb.max.Y == pytest.approx(half_w + 12.0, abs=1e-3)
+            elif slot == "slot_ny":
+                assert bb.max.Y == pytest.approx(-half_w, abs=1e-3)
+                assert bb.min.Y == pytest.approx(-half_w - 12.0, abs=1e-3)
+
+        report = asm.check_interferences()
+        assert report.passed is True, f"Unexpected interference on {frame_id}: {report.hits}"

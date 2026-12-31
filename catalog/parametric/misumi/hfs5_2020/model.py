@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import build123d as b3d
 
+from mechmake.loader import make_linear_joint
+
 
 def build(length: float = 200.0) -> b3d.Part:
     """Build an HFS5-2020 extrusion spanning Z = 0..length centered on X=0, Y=0."""
@@ -38,29 +40,19 @@ def build(length: float = 200.0) -> b3d.Part:
             origin=(0.0, 0.0, length), x_dir=(1.0, 0.0, 0.0), z_dir=(0.0, 0.0, 1.0)
         ).location,
     )
-    # 4 face-center LinearJoints along +Z
-    b3d.LinearJoint(
-        label="slot_px",
-        to_part=part,
-        axis=b3d.Axis((10.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-        linear_range=(0.0, length),
-    )
-    b3d.LinearJoint(
-        label="slot_nx",
-        to_part=part,
-        axis=b3d.Axis((-10.0, 0.0, 0.0), (0.0, 0.0, 1.0)),
-        linear_range=(0.0, length),
-    )
-    b3d.LinearJoint(
-        label="slot_py",
-        to_part=part,
-        axis=b3d.Axis((0.0, 10.0, 0.0), (0.0, 0.0, 1.0)),
-        linear_range=(0.0, length),
-    )
-    b3d.LinearJoint(
-        label="slot_ny",
-        to_part=part,
-        axis=b3d.Axis((0.0, -10.0, 0.0), (0.0, 0.0, 1.0)),
-        linear_range=(0.0, length),
-    )
+    # 4 face-center LinearJoints along +Z with outward face normal `x_dir`
+    for lbl, ox, oy, nx, ny in (
+        ("slot_px", 10.0, 0.0, 1.0, 0.0),
+        ("slot_nx", -10.0, 0.0, -1.0, 0.0),
+        ("slot_py", 0.0, 10.0, 0.0, 1.0),
+        ("slot_ny", 0.0, -10.0, 0.0, -1.0),
+    ):
+        make_linear_joint(
+            label=lbl,
+            to_part=part,
+            origin=(ox, oy, 0.0),
+            direction=(0.0, 0.0, 1.0),
+            linear_range=(0.0, length),
+            x_dir=(nx, ny, 0.0),
+        )
     return part

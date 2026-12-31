@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import build123d as b3d
 
+from mechmake.loader import make_linear_joint
+
 
 def build(length: float = 1000.0) -> b3d.Part:
     """Build an HFS8-4040 extrusion spanning Z = 0..length centered on X=0, Y=0."""
@@ -42,16 +44,18 @@ def build(length: float = 1000.0) -> b3d.Part:
             z_dir=(0.0, 0.0, 1.0),
         ).location,
     )
-    for lbl, ox, oy in (
-        ("slot_px", 20.0, 0.0),
-        ("slot_nx", -20.0, 0.0),
-        ("slot_py", 0.0, 20.0),
-        ("slot_ny", 0.0, -20.0),
+    for lbl, ox, oy, nx, ny in (
+        ("slot_px", 20.0, 0.0, 1.0, 0.0),
+        ("slot_nx", -20.0, 0.0, -1.0, 0.0),
+        ("slot_py", 0.0, 20.0, 0.0, 1.0),
+        ("slot_ny", 0.0, -20.0, 0.0, -1.0),
     ):
-        b3d.LinearJoint(
+        make_linear_joint(
             label=lbl,
             to_part=part,
-            axis=b3d.Axis((ox, oy, 0.0), (0.0, 0.0, 1.0)),
+            origin=(ox, oy, 0.0),
+            direction=(0.0, 0.0, 1.0),
             linear_range=(0.0, length),
+            x_dir=(nx, ny, 0.0),
         )
     return part

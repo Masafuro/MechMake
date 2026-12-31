@@ -20,6 +20,78 @@ from mechmake.transform import apply_transform, build_fallback_geometry
 
 _DEFAULT_REGISTRY: CatalogRegistry | None = None
 _PARAMETRIC_MODULE_CACHE: dict[Path, tuple[int, ModuleType]] = {}
+_ORIENTED_LINEAR_JOINT_CLS: type[Any] | None = None
+_DEFAULT_ANGULAR_RANGE: tuple[float, float] = (-360.0, 360.0)
+
+
+def _get_oriented_linear_joint_cls() -> type[Any]:
+    """Lazily construct a `LinearJoint` subclass that honors an outward face normal `x_dir`."""
+    global _ORIENTED_LINEAR_JOINT_CLS
+    if _ORIENTED_LINEAR_JOINT_CLS is not None:
+        return _ORIENTED_LINEAR_JOINT_CLS
+
+    import build123d as b3d
+
+    class _OrientedLinearJoint(b3d.LinearJoint):
+        def __init__(
+            self,
+            label: Any = None,
+            to_part: Any = None,
+            axis: Any = None,
+            linear_range: tuple[float, float] = (0.0, float("inf")),
+            x_dir: tuple[float, float, float] | None = None,
+        ) -> None:
+            self.face_x_dir = x_dir
+            super().__init__(
+                label=label,
+                to_part=to_part,
+                axis=axis if axis is not None else b3d.Axis.Z,
+                linear_range=linear_range,
+            )
+
+        def relative_to(self, other: Any, **kwargs: Any) -> Any:
+            if self.face_x_dir is None or not isinstance(other, b3d.RigidJoint):
+                return super().relative_to(other, **kwargs)
+
+            position = kwargs.get("position")
+            position = sum(self.linear_range) / 2.0 if position is None else float(position)
+            if not self.linear_range[0] <= position <= self.linear_range[1]:
+                raise ValueError(f"position ({position}) must in range of {self.linear_range}")
+            self.position = position
+            self.angle = 0.0
+
+            pos = self.relative_axis.position + self.relative_axis.direction * position
+            frame = b3d.Plane(
+                origin=pos,
+                x_dir=self.face_x_dir,
+                z_dir=self.relative_axis.direction,
+            ).location
+            return frame * other.relative_location.inverse()
+
+    _ORIENTED_LINEAR_JOINT_CLS = _OrientedLinearJoint
+    return _ORIENTED_LINEAR_JOINT_CLS
+
+
+def make_linear_joint(
+    label: str,
+    to_part: Any,
+    *,
+    origin: tuple[float, float, float],
+    direction: tuple[float, float, float] = (0.0, 0.0, 1.0),
+    linear_range: tuple[float, float] = (0.0, float("inf")),
+    x_dir: tuple[float, float, float] | None = None,
+) -> Any:
+    """Create a `LinearJoint` optionally oriented by an outward face normal `x_dir`."""
+    import build123d as b3d
+
+    cls = _get_oriented_linear_joint_cls()
+    return cls(
+        label=label,
+        to_part=to_part,
+        axis=b3d.Axis(origin, direction),
+        linear_range=linear_range,
+        x_dir=x_dir,
+    )
 
 
 def get_default_registry() -> CatalogRegistry:
@@ -55,6 +127,7 @@ class LoadedPart:
     is_proxy: bool = False
     source_file: Path | None = None
     warnings: tuple[str, ...] = ()
+    base_location: Any | None = None
 
     @property
     def id(self) -> str:
@@ -183,33 +256,46 @@ def attach_spec_joints(part: Any, joints: dict[str, JointSpec]) -> None:
             )
         elif j.type == "revolute":
             axis_dir = j.axis if j.axis is not None else (0.0, 0.0, 1.0)
-            kwargs: dict[str, Any] = {}
-            if j.angular_range is not None:
-                kwargs["angular_range"] = j.angular_range
+            angular_range = (
+                j.angular_range if j.angular_range is not None else _DEFAULT_ANGULAR_RANGE
+            )
             b3d.RevoluteJoint(
                 label=name,
                 to_part=part,
                 axis=b3d.Axis(j.origin, axis_dir),
-                **kwargs,
+                angular_range=angular_range,
             )
         elif j.type == "linear":
             axis_dir = j.axis if j.axis is not None else (0.0, 0.0, 1.0)
-            kwargs = {}
-            if j.linear_range is not None:
-                kwargs["linear_range"] = j.linear_range
-            b3d.LinearJoint(
-                label=name,
-                to_part=part,
-                axis=b3d.Axis(j.origin, axis_dir),
-                **kwargs,
-            )
+            linear_range = j.linear_range if j.linear_range is not None else (0.0, float("inf"))
+            if j.x_dir is not None:
+                make_linear_joint(
+                    label=name,
+                    to_part=part,
+                    origin=j.origin,
+                    direction=axis_dir,
+                    linear_range=linear_range,
+                    x_dir=j.x_dir,
+                )
+            else:
+                kwargs: dict[str, Any] = {}
+                if j.linear_range is not None:
+                    kwargs["linear_range"] = j.linear_range
+                b3d.LinearJoint(
+                    label=name,
+                    to_part=part,
+                    axis=b3d.Axis(j.origin, axis_dir),
+                    **kwargs,
+                )
         elif j.type == "cylindrical":
             axis_dir = j.axis if j.axis is not None else (0.0, 0.0, 1.0)
-            kwargs = {}
+            kwargs = {
+                "angular_range": (
+                    j.angular_range if j.angular_range is not None else _DEFAULT_ANGULAR_RANGE
+                )
+            }
             if j.linear_range is not None:
                 kwargs["linear_range"] = j.linear_range
-            if j.angular_range is not None:
-                kwargs["angular_range"] = j.angular_range
             b3d.CylindricalJoint(
                 label=name,
                 to_part=part,
@@ -323,6 +409,7 @@ def load_part(
             is_proxy=False,
             source_file=module_path,
             warnings=(),
+            base_location=part.location,
         )
 
     if spec.source.type == "step":
@@ -340,6 +427,7 @@ def load_part(
                 is_proxy=True,
                 source_file=None,
                 warnings=(),
+                base_location=part.location,
             )
 
         step_path = reg.resolve_step_path(spec)
@@ -368,6 +456,7 @@ def load_part(
                 is_proxy=False,
                 source_file=step_path,
                 warnings=(),
+                base_location=part.location,
             )
 
         hint = _manual_download_hint(spec, canonical_dest)
@@ -386,6 +475,7 @@ def load_part(
             is_proxy=True,
             source_file=None,
             warnings=tuple(warnings_list),
+            base_location=part.location,
         )
 
     raise ValueError(f"Unsupported source type: {spec.source.type!r}")

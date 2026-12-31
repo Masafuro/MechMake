@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import json
+import re
 import time
+from collections import deque
 from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
@@ -25,6 +28,7 @@ class AssemblyInstance:
     instance_name: str
     loaded: LoadedPart
     note: str | None = None
+    group_id: str | None = None
 
     @property
     def part(self) -> Any:
@@ -73,15 +77,41 @@ class InterferenceReport:
     tolerance_mm3: float
     hits: tuple[InterferenceHit, ...]
     elapsed_sec: float
+    skipped_internal_pairs: int = 0
 
     def to_dict(self) -> dict[str, Any]:
         return {
             "passed": self.passed,
             "total_pairs": self.total_pairs,
             "bbox_candidates": self.bbox_candidates,
+            "skipped_internal_pairs": self.skipped_internal_pairs,
             "tolerance_mm3": self.tolerance_mm3,
             "elapsed_sec": round(self.elapsed_sec, 4),
             "hits": [h.to_dict() for h in self.hits],
+        }
+
+
+@dataclass(frozen=True)
+class ConnectivityReport:
+    """Connected-component analysis detecting floating or unsupported parts."""
+
+    connected: bool
+    total_parts: int
+    component_count: int
+    components: tuple[tuple[str, ...], ...]
+    floating_parts: tuple[str, ...]
+    contact_margin_mm: float
+    elapsed_sec: float
+
+    def to_dict(self) -> dict[str, Any]:
+        return {
+            "connected": self.connected,
+            "total_parts": self.total_parts,
+            "component_count": self.component_count,
+            "components": [list(c) for c in self.components],
+            "floating_parts": list(self.floating_parts),
+            "contact_margin_mm": self.contact_margin_mm,
+            "elapsed_sec": round(self.elapsed_sec, 4),
         }
 
 
@@ -133,6 +163,7 @@ class ExportSummary:
     step_path: Path | None
     glb_path: Path | None
     stl_paths: dict[str, Path]
+    stl_manifest_path: Path | None = None
 
     def to_dict(self) -> dict[str, Any]:
         return {
@@ -140,7 +171,12 @@ class ExportSummary:
             "step_path": str(self.step_path) if self.step_path else None,
             "glb_path": str(self.glb_path) if self.glb_path else None,
             "stl_paths": {k: str(v) for k, v in self.stl_paths.items()},
+            "stl_manifest_path": str(self.stl_manifest_path) if self.stl_manifest_path else None,
         }
+
+
+def _sanitize_stem(raw: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_.-]+", "_", raw).strip("_") or "part"
 
 
 def _bboxes_overlap(a: Any, b: Any, margin_mm: float = 1e-4) -> bool:
@@ -183,6 +219,7 @@ class MechAssembly:
         self.allow_proxy = allow_proxy
         self._instances: dict[str, AssemblyInstance] = {}
         self._slug_counters: dict[str, int] = {}
+        self._verified_groups: set[str] = set()
 
     @property
     def instances(self) -> tuple[AssemblyInstance, ...]:
@@ -241,13 +278,19 @@ class MechAssembly:
         *,
         name: str | None = None,
         note: str | None = None,
+        group_id: str | None = None,
     ) -> AssemblyInstance:
         inst_name = name if name is not None else self._next_instance_name(loaded.spec)
         if inst_name in self._instances:
             raise ValueError(f"Duplicate instance name '{inst_name}' in assembly '{self.name}'")
         if loaded.part is not None:
             loaded.part.label = inst_name
-        inst = AssemblyInstance(instance_name=inst_name, loaded=loaded, note=note)
+        inst = AssemblyInstance(
+            instance_name=inst_name,
+            loaded=loaded,
+            note=note,
+            group_id=group_id,
+        )
         self._instances[inst_name] = inst
         return inst
 
@@ -263,7 +306,8 @@ class MechAssembly:
         """Load (or accept) a part and place it in the assembly."""
         loaded = self._resolve_loaded(part_or_id, params)
         if location is not None and loaded.part is not None:
-            loaded.part.location = location
+            # Compose with any internal authored location so `Pos(...) * Box(...)` is preserved.
+            loaded.part.location = location * loaded.part.location
         return self._register(loaded, name=name, note=note)
 
     def attach(
@@ -276,9 +320,15 @@ class MechAssembly:
         name: str | None = None,
         note: str | None = None,
         params: dict[str, Any] | None = None,
+        rot_deg: Vec3 | None = None,
+        offset_mm: Vec3 | None = None,
         **joint_kwargs: Any,
     ) -> AssemblyInstance:
-        """Attach a child part onto an existing parent instance via `Joint.attach()`."""
+        """Attach a child part onto an existing parent instance via `Joint.attach()`.
+
+        Optional `rot_deg` and `offset_mm` apply post-attach rotation/translation in the
+        attached child joint's local frame (keeping the joint pivot aligned).
+        """
         parent = self.get(parent_name)
         if parent.part is None:
             raise ValueError(f"Parent instance '{parent_name}' has no geometry (bom_only)")
@@ -298,7 +348,77 @@ class MechAssembly:
             )
 
         parent.joints[parent_joint].attach(child_loaded.joints[child_joint], **joint_kwargs)
+
+        if rot_deg is not None or offset_mm is not None:
+            import build123d as b3d
+
+            cj_world = child_loaded.joints[child_joint].location
+            adj = b3d.Location()
+            if offset_mm is not None:
+                adj = adj * b3d.Pos(
+                    float(offset_mm[0]),
+                    float(offset_mm[1]),
+                    float(offset_mm[2]),
+                )
+            if rot_deg is not None:
+                adj = adj * b3d.Rot(
+                    float(rot_deg[0]),
+                    float(rot_deg[1]),
+                    float(rot_deg[2]),
+                )
+            delta = cj_world * adj * cj_world.inverse()
+            child_loaded.part.location = delta * child_loaded.part.location
+
         return self._register(child_loaded, name=name, note=note)
+
+    def add_subassembly(
+        self,
+        sub: MechAssembly,
+        *,
+        prefix: str,
+        location: Any | None = None,
+        skip_internal_interference: bool = True,
+        exclude: Iterable[str] = (),
+    ) -> list[AssemblyInstance]:
+        """Merge a subassembly under `prefix` without mutating the source subassembly.
+
+        When `skip_internal_interference=True`, pairwise checks within this verified
+        subassembly group can be skipped by `check_interferences()`.
+        """
+        excluded = set(exclude)
+        added: list[AssemblyInstance] = []
+        if skip_internal_interference:
+            self._verified_groups.add(prefix)
+
+        loc = location
+        if loc is None and any(i.part is not None for i in sub.instances):
+            import build123d as b3d
+
+            loc = b3d.Location()
+
+        for inst in sub.instances:
+            if inst.instance_name in excluded:
+                continue
+            moved_part = inst.part.moved(loc) if inst.part is not None else None
+            cloned_loaded = LoadedPart(
+                spec=inst.loaded.spec,
+                params=dict(inst.loaded.params),
+                resolved_part_number=inst.loaded.resolved_part_number,
+                part=moved_part,
+                is_proxy=inst.loaded.is_proxy,
+                source_file=inst.loaded.source_file,
+                warnings=inst.loaded.warnings,
+                base_location=inst.loaded.base_location,
+            )
+            added.append(
+                self._register(
+                    cloned_loaded,
+                    name=f"{prefix}_{inst.instance_name}",
+                    note=inst.note,
+                    group_id=prefix,
+                )
+            )
+        return added
 
     def check_interferences(
         self,
@@ -306,6 +426,7 @@ class MechAssembly:
         tolerance_mm3: float = 1e-3,
         bbox_margin_mm: float = 1e-4,
         ignore_pairs: Iterable[tuple[str, str]] = (),
+        skip_verified_groups: bool = True,
     ) -> InterferenceReport:
         """Run O(N) fast BBox broad-phase followed by exact B-rep intersection volume."""
         t0 = time.perf_counter()
@@ -316,6 +437,7 @@ class MechAssembly:
         bboxes = [inst.part.bounding_box(optimal=False) for inst in geom_items]
 
         total_pairs = 0
+        skipped_internal = 0
         bbox_candidates = 0
         hits: list[InterferenceHit] = []
 
@@ -324,6 +446,14 @@ class MechAssembly:
             for j in range(i + 1, n):
                 total_pairs += 1
                 inst_a, inst_b = geom_items[i], geom_items[j]
+                if (
+                    skip_verified_groups
+                    and inst_a.group_id is not None
+                    and inst_a.group_id == inst_b.group_id
+                    and inst_a.group_id in self._verified_groups
+                ):
+                    skipped_internal += 1
+                    continue
                 if frozenset((inst_a.instance_name, inst_b.instance_name)) in ignored:
                     continue
                 if not _bboxes_overlap(bboxes[i], bboxes[j], margin_mm=bbox_margin_mm):
@@ -345,9 +475,67 @@ class MechAssembly:
             passed=len(hits) == 0,
             total_pairs=total_pairs,
             bbox_candidates=bbox_candidates,
+            skipped_internal_pairs=skipped_internal,
             tolerance_mm3=tolerance_mm3,
             hits=tuple(hits),
             elapsed_sec=elapsed,
+        )
+
+    def check_connectivity(
+        self,
+        *,
+        contact_margin_mm: float = 0.5,
+        ignore_parts: Iterable[str] = (),
+    ) -> ConnectivityReport:
+        """Detect floating/unconnected parts using a fast BBox proximity graph."""
+        t0 = time.perf_counter()
+        ignored = set(ignore_parts)
+        geom_items = [
+            inst
+            for inst in self._instances.values()
+            if inst.part is not None and inst.instance_name not in ignored
+        ]
+        n = len(geom_items)
+        bboxes = [inst.part.bounding_box(optimal=False) for inst in geom_items]
+
+        adj: list[list[int]] = [[] for _ in range(n)]
+        for i in range(n):
+            for j in range(i + 1, n):
+                if _bboxes_overlap(bboxes[i], bboxes[j], margin_mm=-contact_margin_mm):
+                    adj[i].append(j)
+                    adj[j].append(i)
+
+        visited = [False] * n
+        raw_components: list[tuple[str, ...]] = []
+        for start in range(n):
+            if visited[start]:
+                continue
+            comp: list[str] = []
+            q: deque[int] = deque([start])
+            visited[start] = True
+            while q:
+                curr = q.popleft()
+                comp.append(geom_items[curr].instance_name)
+                for nxt in adj[curr]:
+                    if not visited[nxt]:
+                        visited[nxt] = True
+                        q.append(nxt)
+            raw_components.append(tuple(sorted(comp)))
+
+        raw_components.sort(key=lambda c: (-len(c), c[0]))
+        components = tuple(raw_components)
+        floating: list[str] = []
+        for comp in components[1:]:
+            floating.extend(comp)
+
+        return ConnectivityReport(
+            connected=len(components) <= 1,
+            total_parts=n,
+            component_count=len(components),
+            components=components,
+            floating_parts=tuple(sorted(floating)),
+            contact_margin_mm=contact_margin_mm,
+            elapsed_sec=time.perf_counter() - t0,
         )
 
     def compute_mass_properties(self) -> MassPropertiesReport:
@@ -414,7 +602,11 @@ class MechAssembly:
             raise ValueError(f"Instance '{instance_name}' has no geometry to export as STL")
 
         # Return a local-frame copy without mutating the assembled instance's world location.
-        local_shape = inst.part.moved(inst.part.location.inverse())
+        base_loc = inst.loaded.base_location
+        if base_loc is not None:
+            local_shape = inst.part.moved(base_loc * inst.part.location.inverse())
+        else:
+            local_shape = inst.part.moved(inst.part.location.inverse())
 
         rx, ry, rz = (
             inst.spec.manufacturing.print_orientation
@@ -445,6 +637,7 @@ class MechAssembly:
         export_step: bool = True,
         export_glb: bool = True,
         export_3dp_stl: bool = True,
+        deduplicate_stl: bool = True,
         glb_linear_deflection: float = 0.1,
         glb_angular_deflection: float = 0.2,
         stl_tolerance: float = 0.05,
@@ -473,17 +666,92 @@ class MechAssembly:
             )
 
         stl_paths: dict[str, Path] = {}
+        stl_manifest_path: Path | None = None
         if export_3dp_stl:
             stl_dir = root / "stl"
-            for inst in self._instances.values():
-                mfg = inst.spec.manufacturing
-                if mfg is None or mfg.process not in _3DP_PROCESSES or inst.part is None:
-                    continue
-                stl_file = stl_dir / f"{inst.instance_name}.stl"
-                stl_paths[inst.instance_name] = self.export_3dp_stl(
-                    inst.instance_name,
-                    stl_file,
-                    tolerance=stl_tolerance,
+            dp_instances = [
+                inst
+                for inst in self._instances.values()
+                if inst.spec.manufacturing is not None
+                and inst.spec.manufacturing.process in _3DP_PROCESSES
+                and inst.part is not None
+            ]
+            manifest_entries: list[dict[str, Any]] = []
+            if deduplicate_stl:
+                grouped: dict[tuple[str, str | None], list[AssemblyInstance]] = {}
+                for inst in dp_instances:
+                    key = (inst.spec.id, inst.loaded.resolved_part_number)
+                    grouped.setdefault(key, []).append(inst)
+
+                slug_counts: dict[str, int] = {}
+                for (part_id, _pn), _group in grouped.items():
+                    slug = part_id.split(":", 1)[1]
+                    slug_counts[slug] = slug_counts.get(slug, 0) + 1
+
+                for (part_id, resolved_pn), group in grouped.items():
+                    rep = group[0]
+                    qty = len(group)
+                    if qty == 1:
+                        stem = rep.instance_name
+                    else:
+                        base = (
+                            _sanitize_stem(resolved_pn)
+                            if resolved_pn and slug_counts[rep.spec.slug] > 1
+                            else rep.spec.slug
+                        )
+                        stem = f"{base}_x{qty}"
+                    stl_file = stl_dir / f"{stem}.stl"
+                    exported = self.export_3dp_stl(
+                        rep.instance_name,
+                        stl_file,
+                        tolerance=stl_tolerance,
+                    )
+                    stl_paths[stem] = exported
+                    manifest_entries.append(
+                        {
+                            "file": exported.name,
+                            "part_id": part_id,
+                            "part_number": resolved_pn,
+                            "qty": qty,
+                            "instances": [g.instance_name for g in group],
+                            "material": rep.spec.manufacturing.material
+                            if rep.spec.manufacturing
+                            else None,
+                            "process": rep.spec.manufacturing.process
+                            if rep.spec.manufacturing
+                            else None,
+                        }
+                    )
+            else:
+                for inst in dp_instances:
+                    stl_file = stl_dir / f"{inst.instance_name}.stl"
+                    exported = self.export_3dp_stl(
+                        inst.instance_name,
+                        stl_file,
+                        tolerance=stl_tolerance,
+                    )
+                    stl_paths[inst.instance_name] = exported
+                    manifest_entries.append(
+                        {
+                            "file": exported.name,
+                            "part_id": inst.spec.id,
+                            "part_number": inst.loaded.resolved_part_number,
+                            "qty": 1,
+                            "instances": [inst.instance_name],
+                            "material": inst.spec.manufacturing.material
+                            if inst.spec.manufacturing
+                            else None,
+                            "process": inst.spec.manufacturing.process
+                            if inst.spec.manufacturing
+                            else None,
+                        }
+                    )
+
+            if manifest_entries:
+                stl_manifest_path = stl_dir / "manifest.json"
+                stl_manifest_path.write_text(
+                    json.dumps(manifest_entries, ensure_ascii=False, indent=2) + "\n",
+                    encoding="utf-8",
                 )
 
         return ExportSummary(
@@ -491,4 +759,5 @@ class MechAssembly:
             step_path=step_path,
             glb_path=glb_path,
             stl_paths=stl_paths,
+            stl_manifest_path=stl_manifest_path,
         )

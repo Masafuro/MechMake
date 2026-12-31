@@ -202,3 +202,132 @@ def test_assembly_export_all_and_3dp_stl_bed_grounding(tmp_path: Path) -> None:
     assert mbb.size.Y == pytest.approx(40.0, abs=1e-2)
     assert (mbb.min.X + mbb.max.X) / 2.0 == pytest.approx(0.0, abs=1e-2)
     assert (mbb.min.Y + mbb.max.Y) / 2.0 == pytest.approx(0.0, abs=1e-2)
+
+
+def test_add_composes_location_preserving_parametric_offset(tmp_path: Path) -> None:
+    """BUG-012: add(location=...) must preserve internal Pos(...) offset on parametric parts."""
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("bug012_rig", registry=reg, mode="full")
+
+    # demo_bracket is `Pos(0, 0, 20) * Box(20, 10, 40)` -> local Z spans 0..40.
+    inst = asm.add(
+        "custom_3dp:demo_bracket",
+        name="shifted_bkt",
+        location=b3d.Pos(100.0, 50.0, 10.0),
+    )
+    bb = inst.part.bounding_box()
+    assert (bb.min.X, bb.max.X) == pytest.approx((90.0, 110.0), abs=1e-3)
+    assert (bb.min.Y, bb.max.Y) == pytest.approx((45.0, 55.0), abs=1e-3)
+    assert (bb.min.Z, bb.max.Z) == pytest.approx((10.0, 50.0), abs=1e-3)
+
+
+def test_attach_rot_deg_and_offset_mm_in_joint_frame(tmp_path: Path) -> None:
+    """BUG-005: attach(rot_deg=..., offset_mm=...) rotates/shifts around the joint frame."""
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("bug005_rig", registry=reg, mode="full")
+
+    asm.add("demo:plate", name="base")
+    # Normal attach: demo_bracket (20 in X, 10 in Y, 40 in Z) at mount_left (-25, 0, 5)
+    # With rot_deg=(0, 0, 90) and offset_mm=(0, 0, 5), X/Y swap (10 in X, 20 in Y) and Z shifts +5!
+    bkt = asm.attach(
+        "base",
+        "mount_left",
+        "custom_3dp:demo_bracket",
+        "bottom",
+        name="rotated_bkt",
+        rot_deg=(0.0, 0.0, 90.0),
+        offset_mm=(0.0, 0.0, 5.0),
+    )
+    bb = bkt.part.bounding_box()
+    assert (bb.min.X, bb.max.X) == pytest.approx((-30.0, -20.0), abs=1e-3)
+    assert (bb.min.Y, bb.max.Y) == pytest.approx((-10.0, 10.0), abs=1e-3)
+    assert (bb.min.Z, bb.max.Z) == pytest.approx((10.0, 50.0), abs=1e-3)
+    assert asm.check_interferences().passed is True
+
+
+def test_add_subassembly_non_destructive_and_skips_internal_pairs(tmp_path: Path) -> None:
+    """BUG-010: add_subassembly merges cleanly without mutating source and skips internal pairs."""
+    reg = _setup_demo_catalog(tmp_path)
+
+    sub = MechAssembly("unit", registry=reg, mode="full")
+    sub.add("demo:plate", name="base")
+    sub.attach("base", "mount_left", "custom_3dp:demo_bracket", "bottom", name="bkt")
+    sub.attach("base", "mount_right", "demo:sensor", "base", name="sensor")
+    orig_bb = sub.get("base").part.bounding_box()
+
+    parent = MechAssembly("cell", registry=reg, mode="full")
+    parent.add_subassembly(sub, prefix="u1", location=b3d.Pos(0.0, 0.0, 0.0))
+    parent.add_subassembly(sub, prefix="u2", location=b3d.Pos(150.0, 0.0, 0.0))
+
+    # Source subassembly must not be mutated.
+    after_bb = sub.get("base").part.bounding_box()
+    assert after_bb.min.X == pytest.approx(orig_bb.min.X, abs=1e-4)
+
+    assert len(parent) == 6
+    # 6 parts -> 15 total pairs; 2 subassemblies * 3 internal pairs = 6 skipped!
+    rep = parent.check_interferences()
+    assert rep.passed is True
+    assert rep.total_pairs == 15
+    assert rep.skipped_internal_pairs == 6
+
+    # Inter-subassembly clash must still be caught even with skip_internal_interference=True!
+    clash = MechAssembly("clash_cell", registry=reg, mode="full")
+    clash.add_subassembly(sub, prefix="u1", location=b3d.Pos(0.0, 0.0, 0.0))
+    clash.add_subassembly(sub, prefix="u2", location=b3d.Pos(20.0, 0.0, 0.0))
+    clash_rep = clash.check_interferences()
+    assert clash_rep.passed is False
+    assert clash_rep.skipped_internal_pairs == 6
+    assert len(clash_rep.hits) > 0
+
+
+def test_export_all_deduplicates_3dp_stls_and_writes_manifest(tmp_path: Path) -> None:
+    """BUG-007: Duplicate 3DP parts export one deduplicated STL + manifest.json with qty."""
+    import json
+
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("multi_3dp", registry=reg, mode="full")
+    asm.add("demo:plate", name="base")
+    asm.attach("base", "mount_left", "custom_3dp:demo_bracket", "bottom", name="bkt_l")
+    asm.attach("base", "mount_right", "custom_3dp:demo_bracket", "bottom", name="bkt_r")
+
+    summary = asm.export_all(tmp_path / "out_dedup", export_step=False, export_glb=False)
+    assert list(summary.stl_paths) == ["demo_bracket_x2"]
+    assert summary.stl_paths["demo_bracket_x2"].name == "demo_bracket_x2.stl"
+    assert summary.stl_manifest_path is not None and summary.stl_manifest_path.is_file()
+
+    manifest = json.loads(summary.stl_manifest_path.read_text(encoding="utf-8"))
+    assert len(manifest) == 1
+    assert manifest[0]["qty"] == 2
+    assert manifest[0]["instances"] == ["bkt_l", "bkt_r"]
+
+    # Opt-out deduplicate_stl=False keeps per-instance files
+    legacy = asm.export_all(
+        tmp_path / "out_legacy",
+        export_step=False,
+        export_glb=False,
+        deduplicate_stl=False,
+    )
+    assert set(legacy.stl_paths) == {"bkt_l", "bkt_r"}
+
+
+def test_check_connectivity_detects_floating_parts(tmp_path: Path) -> None:
+    """BUG-008: check_connectivity flags floating/unsupported parts while passing connected rigs."""
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("conn_rig", registry=reg, mode="full")
+    asm.add("demo:plate", name="base")
+    asm.attach("base", "mount_left", "custom_3dp:demo_bracket", "bottom", name="bkt")
+    asm.attach("base", "mount_right", "demo:sensor", "base", name="sensor")
+
+    connected_rep = asm.check_connectivity()
+    assert connected_rep.connected is True
+    assert connected_rep.component_count == 1
+    assert connected_rep.floating_parts == ()
+
+    # Add a floating sensor 100 mm in mid-air -> interference still PASSES, connectivity FLAGS it!
+    asm.add("demo:sensor", name="floating_sensor", location=b3d.Pos(0.0, 0.0, 100.0))
+    assert asm.check_interferences().passed is True
+
+    floating_rep = asm.check_connectivity()
+    assert floating_rep.connected is False
+    assert floating_rep.component_count == 2
+    assert floating_rep.floating_parts == ("floating_sensor",)
