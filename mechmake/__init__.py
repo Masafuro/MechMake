@@ -41,6 +41,7 @@ from mechmake.registry import (
     DuplicatePartIdError,
     PartNotFoundError,
 )
+from mechmake.renderer import render_four_view, render_view
 from mechmake.spec import (
     FallbackSpec,
     FastenerRef,
@@ -102,6 +103,8 @@ __all__ = [
     "is_occt_patch_applied",
     "load_part",
     "load_spec",
+    "render_four_view",
+    "render_view",
     "reset_default_registry",
     "validate_part_dict",
 ]
