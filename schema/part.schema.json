@@ -1,0 +1,300 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/Masafuro/MechMake/schema/part.schema.json",
+  "title": "MechMake Part Definition",
+  "description": "Unified part definition schema for parametric standards, vendor STEP recipes, and custom 3D-printed parts.",
+  "type": "object",
+  "required": ["id", "name", "vendor", "category", "source"],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9_]+:[a-z0-9_\\-]+$",
+      "description": "Unique namespaced part identifier (e.g., 'robotis:xl430_w250', 'misumi:hfs5_2020', 'custom_3dp:nema17_2020_mount')."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Human-readable part name."
+    },
+    "vendor": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Manufacturer or vendor name (e.g., 'MISUMI', 'TAKACHI', 'ROBOTIS', 'JIS', '3D-PRINT')."
+    },
+    "part_number": {
+      "type": "string",
+      "description": "Official manufacturer part number or format template (e.g., 'HFS5-2020-{length}')."
+    },
+    "category": {
+      "type": "string",
+      "enum": [
+        "frame",
+        "bracket",
+        "fastener",
+        "actuator",
+        "bearing",
+        "enclosure",
+        "electronics",
+        "sensor",
+        "mount",
+        "custom",
+        "other"
+      ],
+      "description": "Functional part category for BOM grouping and filtering."
+    },
+    "description": {
+      "type": "string",
+      "description": "Optional notes or usage summary."
+    },
+    "source": {
+      "type": "object",
+      "required": ["type"],
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "type": "string",
+          "enum": ["step", "parametric"],
+          "description": "'step' for external STEP models (cached locally), 'parametric' for build123d Python generators."
+        },
+        "file": {
+          "type": "string",
+          "description": "Relative filename (e.g., 'model.step' in cache/local catalog or 'model.py' alongside part.yaml)."
+        },
+        "entry": {
+          "type": "string",
+          "default": "build",
+          "description": "Entry function name for parametric Python generators."
+        },
+        "default_params": {
+          "type": "object",
+          "description": "Default keyword arguments passed to the parametric entry function."
+        },
+        "official_url": {
+          "type": "string",
+          "format": "uri",
+          "description": "Official manufacturer product or CAD download page URL."
+        },
+        "step_license_note": {
+          "type": "string",
+          "description": "Note on vendor CAD terms or redistribution policy."
+        },
+        "fetch": {
+          "type": "object",
+          "required": ["mode"],
+          "additionalProperties": false,
+          "properties": {
+            "mode": {
+              "type": "string",
+              "enum": ["direct_url", "manual"],
+              "description": "'direct_url' allows one-time fetch into local cache; 'manual' prints download instructions."
+            },
+            "url": {
+              "type": "string",
+              "format": "uri",
+              "description": "Direct download URL (only when mode is 'direct_url')."
+            },
+            "sha256": {
+              "type": "string",
+              "pattern": "^[a-fA-F0-9]{64}$",
+              "description": "Optional SHA-256 checksum for verifying a downloaded STEP file."
+            },
+            "instructions": {
+              "type": "string",
+              "description": "Optional instructions for manual download (e.g., select STEP AP214)."
+            }
+          }
+        },
+        "fallback": {
+          "type": "object",
+          "description": "Lightweight envelope proxy generated when an official STEP file is not yet present locally.",
+          "required": ["shape"],
+          "additionalProperties": false,
+          "properties": {
+            "shape": {
+              "type": "string",
+              "enum": ["box", "cylinder"]
+            },
+            "size_mm": {
+              "type": "array",
+              "items": { "type": "number", "exclusiveMinimum": 0 },
+              "minItems": 3,
+              "maxItems": 3,
+              "description": "[x, y, z] dimensions in mm for 'box'."
+            },
+            "diameter_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Diameter in mm for 'cylinder'."
+            },
+            "height_mm": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "description": "Height in mm for 'cylinder'."
+            },
+            "offset_mm": {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 3,
+              "maxItems": 3,
+              "default": [0.0, 0.0, 0.0],
+              "description": "Center offset [x, y, z] in mm relative to the part origin."
+            }
+          }
+        }
+      }
+    },
+    "physical": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "mass_g": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Fixed part mass in grams."
+        },
+        "density_g_cm3": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "Material density in g/cm^3 used when mass is computed from volume."
+        },
+        "color": {
+          "type": "array",
+          "items": { "type": "number", "minimum": 0, "maximum": 1 },
+          "minItems": 3,
+          "maxItems": 4,
+          "description": "RGB or RGBA color in [0.0, 1.0] range for rendering."
+        }
+      }
+    },
+    "joints": {
+      "type": "object",
+      "description": "Named mechanical joints mapped to build123d Joint objects.",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["type", "origin"],
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string",
+            "enum": ["rigid", "revolute", "linear", "cylindrical"]
+          },
+          "origin": {
+            "$ref": "#/$defs/vec3"
+          },
+          "axis": {
+            "$ref": "#/$defs/vec3",
+            "description": "Axis direction for revolute, linear, or cylindrical joints."
+          },
+          "x_dir": {
+            "$ref": "#/$defs/vec3",
+            "description": "Local X axis direction for rigid joints."
+          },
+          "z_dir": {
+            "$ref": "#/$defs/vec3",
+            "description": "Local Z axis (normal) direction for rigid joints."
+          },
+          "linear_range": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[min_mm, max_mm] travel range for linear or cylindrical joints."
+          },
+          "angular_range": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 2,
+            "maxItems": 2,
+            "description": "[min_deg, max_deg] rotation range for revolute or cylindrical joints."
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "required_fasteners": {
+      "type": "array",
+      "description": "Fasteners and inserts automatically expanded into the BOM per unit of this part.",
+      "items": {
+        "type": "object",
+        "required": ["part_id", "qty"],
+        "additionalProperties": false,
+        "properties": {
+          "part_id": {
+            "type": "string",
+            "pattern": "^[a-z0-9_]+:[a-z0-9_\\-]+$"
+          },
+          "qty": {
+            "type": "integer",
+            "minimum": 1
+          },
+          "note": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "manufacturing": {
+      "type": "object",
+      "description": "Fabrication metadata for custom 3D-printed or machined parts.",
+      "additionalProperties": false,
+      "properties": {
+        "process": {
+          "type": "string",
+          "enum": ["fdm_3dp", "sla_3dp", "sls_3dp", "cnc_2d", "cnc_3d", "sheet_metal", "laser_cut"]
+        },
+        "material": {
+          "type": "string"
+        },
+        "layer_height_mm": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        },
+        "infill_pct": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100
+        },
+        "supports_required": {
+          "type": "boolean"
+        },
+        "print_orientation": {
+          "$ref": "#/$defs/vec3",
+          "description": "Euler rotation [rx, ry, rz] in degrees applied when exporting single-part STL for slicing."
+        }
+      }
+    },
+    "procurement": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "suppliers": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["name"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string" },
+              "sku": { "type": "string" },
+              "url": { "type": "string", "format": "uri" },
+              "approx_price_jpy": { "type": "number", "minimum": 0 },
+              "approx_price_usd": { "type": "number", "minimum": 0 },
+              "region": { "type": "string" }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "vec3": {
+      "type": "array",
+      "items": { "type": "number" },
+      "minItems": 3,
+      "maxItems": 3
+    }
+  }
+}

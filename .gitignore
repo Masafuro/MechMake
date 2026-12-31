@@ -1,0 +1,46 @@
+# ==============================================================================
+# Third-party CAD / Official STEP files (DO NOT COMMIT by default)
+# Many vendor STEP files (MISUMI, TAKACHI, etc.) prohibit redistribution.
+# Keep only part.yaml recipes in Git; store actual STEP files locally.
+# ==============================================================================
+*.step
+*.stp
+*.STEP
+*.STP
+*.iges
+*.igs
+*.IGES
+*.IGS
+
+# Local CAD caches & private overlays
+cache/
+local_catalog/
+.mechmake/
+
+# Generated build artifacts (STL / GLB / drawings / BOM exports)
+outputs/
+*.stl
+*.STL
+*.glb
+*.gltf
+*.3mf
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
