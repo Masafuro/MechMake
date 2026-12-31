@@ -6,6 +6,16 @@ from mechmake._occt_patch import (
     get_patched_occt_classes,
     is_occt_patch_applied,
 )
+from mechmake.assembly import (
+    AssemblyInstance,
+    BuildMode,
+    ExportSummary,
+    InterferenceHit,
+    InterferenceReport,
+    MassPropertiesReport,
+    MechAssembly,
+    PartMassEntry,
+)
 from mechmake.inspector import (
     BBoxSummary,
     ProxyComparison,
@@ -47,15 +57,23 @@ __version__ = "0.1.0"
 apply_occt_single_thread_patch()
 
 __all__ = [
+    "AssemblyInstance",
     "BBoxSummary",
+    "BuildMode",
     "CatalogRegistry",
     "DuplicatePartIdError",
+    "ExportSummary",
     "FallbackSpec",
     "FastenerRef",
     "FetchSpec",
+    "InterferenceHit",
+    "InterferenceReport",
     "JointSpec",
     "LoadedPart",
     "ManufacturingSpec",
+    "MassPropertiesReport",
+    "MechAssembly",
+    "PartMassEntry",
     "PartNotFoundError",
     "PartSpec",
     "PhysicalSpec",

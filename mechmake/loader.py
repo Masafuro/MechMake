@@ -290,6 +290,7 @@ def load_part(
     registry: CatalogRegistry | None = None,
     fetch: bool = False,
     allow_proxy: bool = True,
+    force_proxy: bool = False,
     **params: Any,
 ) -> LoadedPart:
     """Load any MechMake part (`parametric`, `step`, or `bom_only`) via a unified interface."""
@@ -326,6 +327,20 @@ def load_part(
 
     if spec.source.type == "step":
         import build123d as b3d
+
+        if force_proxy and spec.source.fallback is not None:
+            part = build_fallback_geometry(spec.source.fallback)
+            attach_spec_joints(part, spec.joints)
+            _apply_visual_metadata(part, spec)
+            return LoadedPart(
+                spec=spec,
+                params=resolved_params,
+                resolved_part_number=resolved_pn,
+                part=part,
+                is_proxy=True,
+                source_file=None,
+                warnings=(),
+            )
 
         step_path = reg.resolve_step_path(spec)
         canonical_dest = reg.canonical_step_cache_path(spec)

@@ -1,0 +1,204 @@
+"""Unit tests for mechmake.assembly."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+from conftest import export_raw_box_step, write_yaml
+
+from mechmake import CatalogRegistry, MechAssembly
+
+b3d = pytest.importorskip("build123d")
+
+
+def _setup_demo_catalog(tmp_path: Path) -> CatalogRegistry:
+    cat_dir = tmp_path / "catalog"
+    cache_dir = tmp_path / "cache"
+
+    # Base plate (parametric, 100x60x10 mm, top_center at Z=+5)
+    base_dir = cat_dir / "parametric" / "demo" / "plate"
+    write_yaml(
+        base_dir / "part.yaml",
+        {
+            "id": "demo:plate",
+            "name": "Demo Baseplate",
+            "vendor": "DEMO",
+            "part_number": "PLATE-100x60",
+            "category": "frame",
+            "source": {"type": "parametric", "file": "model.py", "entry": "build"},
+            "physical": {"mass_g": 100.0, "color": [0.6, 0.62, 0.66]},
+            "joints": {
+                "mount_left": {"type": "rigid", "origin": [-25.0, 0.0, 5.0]},
+                "mount_right": {"type": "rigid", "origin": [25.0, 0.0, 5.0]},
+                "mount_overlap": {"type": "rigid", "origin": [0.0, 0.0, 0.0]},
+            },
+        },
+    )
+    (base_dir / "model.py").write_text(
+        "import build123d as b3d\ndef build():\n    return b3d.Box(100.0, 60.0, 10.0)\n",
+        encoding="utf-8",
+    )
+
+    # Custom 3DP bracket (20x10x40 mm, rotated 90 deg around X for flat printing -> Z height 10)
+    dp_dir = cat_dir / "custom_3dp" / "custom_3dp" / "demo_bracket"
+    write_yaml(
+        dp_dir / "part.yaml",
+        {
+            "id": "custom_3dp:demo_bracket",
+            "name": "Demo 3DP Bracket",
+            "vendor": "3D-PRINT",
+            "category": "mount",
+            "source": {"type": "parametric", "file": "model.py", "entry": "build"},
+            "physical": {"mass_g": 20.0, "color": [0.2, 0.55, 0.85]},
+            "manufacturing": {
+                "process": "fdm_3dp",
+                "material": "PETG",
+                "print_orientation": [90.0, 0.0, 0.0],
+            },
+            "joints": {
+                "bottom": {"type": "rigid", "origin": [0.0, 0.0, 0.0]},
+            },
+        },
+    )
+    (dp_dir / "model.py").write_text(
+        "import build123d as b3d\n"
+        "def build():\n"
+        "    return b3d.Pos(0.0, 0.0, 20.0) * b3d.Box(20.0, 10.0, 40.0)\n",
+        encoding="utf-8",
+    )
+
+    # STEP part (20x20x20 box, real STEP present in cache)
+    write_yaml(
+        cat_dir / "step" / "demo" / "sensor" / "part.yaml",
+        {
+            "id": "demo:sensor",
+            "name": "Demo STEP Sensor",
+            "vendor": "DEMO",
+            "part_number": "SENS-20",
+            "category": "sensor",
+            "source": {
+                "type": "step",
+                "file": "model.step",
+                "transform": {"anchor": "bottom_center"},
+                "fallback": {
+                    "shape": "box",
+                    "size_mm": [20.0, 20.0, 20.0],
+                    "anchor": "bottom_center",
+                },
+            },
+            "physical": {"mass_g": 30.0, "color": [0.85, 0.4, 0.15]},
+            "joints": {"base": {"type": "rigid", "origin": [0.0, 0.0, 0.0]}},
+        },
+    )
+    reg = CatalogRegistry([cat_dir], cache_dir=cache_dir)
+    step_dest = reg.canonical_step_cache_path(reg.get("demo:sensor"))
+    export_raw_box_step(step_dest, (20.0, 20.0, 20.0), (50.0, -30.0, 10.0))
+
+    # BOM-only insert
+    write_yaml(
+        cat_dir / "bom_only" / "generic" / "insert_m3_5" / "part.yaml",
+        {
+            "id": "generic:insert_m3_5",
+            "name": "M3 Insert",
+            "vendor": "GENERIC",
+            "category": "fastener",
+            "source": {"type": "bom_only"},
+            "physical": {"mass_g": 0.5},
+        },
+    )
+    reg.reload()
+    return reg
+
+
+def test_assembly_attach_interference_pass_and_mass_com(tmp_path: Path) -> None:
+    """Verify clean attachment passes interference check and computes accurate total mass & CoM."""
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("clean_rig", registry=reg, mode="full")
+
+    asm.add("demo:plate", name="base")
+    asm.attach("base", "mount_left", "custom_3dp:demo_bracket", "bottom", name="bracket_l")
+    asm.attach("base", "mount_right", "demo:sensor", "base", name="sensor_r")
+    asm.add("generic:insert_m3_5", name="extra_insert")
+
+    assert asm.get("sensor_r").is_proxy is False
+
+    report = asm.check_interferences()
+    assert report.passed is True
+    assert report.hits == ()
+    assert report.total_pairs == 3
+    assert report.bbox_candidates == 0
+
+    # Mass: plate(100g @ 0,0,0) + bracket(20g @ -25,0,25) + sensor(30g @ +25,0,15) + insert(0.5g)
+    mass_rep = asm.compute_mass_properties()
+    assert mass_rep.total_mass_g == pytest.approx(150.5, abs=1e-4)
+    assert mass_rep.missing_mass_parts == ()
+    assert mass_rep.center_of_mass_mm is not None
+    expected_x = (100.0 * 0.0 + 20.0 * -25.0 + 30.0 * 25.0) / 150.0
+    expected_z = (100.0 * 0.0 + 20.0 * 25.0 + 30.0 * 15.0) / 150.0
+    assert mass_rep.center_of_mass_mm == pytest.approx((expected_x, 0.0, expected_z), abs=1e-2)
+
+
+def test_assembly_detects_interference_and_respects_ignore_pairs(tmp_path: Path) -> None:
+    """Verify colliding parts report positive intersection volume unless ignored."""
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("clash_rig", registry=reg, mode="full")
+
+    asm.add("demo:plate", name="base")
+    # Mount sensor at Z=0 (center of baseplate Z=-5..+5) -> 20x20x5 = 2000 mm^3 overlap!
+    asm.attach("base", "mount_overlap", "demo:sensor", "base", name="clashing_sensor")
+
+    report = asm.check_interferences()
+    assert report.passed is False
+    assert len(report.hits) == 1
+    assert report.hits[0].volume_mm3 == pytest.approx(2000.0, rel=1e-2)
+
+    ignored_report = asm.check_interferences(ignore_pairs=[("base", "clashing_sensor")])
+    assert ignored_report.passed is True
+
+
+def test_assembly_proxy_mode_forces_proxy_even_when_step_exists(tmp_path: Path) -> None:
+    """Verify mode='proxy' forces lightweight fallback Proxy for fast iteration."""
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("proxy_rig", registry=reg, mode="proxy")
+
+    asm.add("demo:plate", name="base")
+    sensor = asm.attach("base", "mount_right", "demo:sensor", "base", name="sensor_r")
+    assert sensor.is_proxy is True
+    assert asm.check_interferences().passed is True
+
+
+def test_assembly_export_all_and_3dp_stl_bed_grounding(tmp_path: Path) -> None:
+    """Verify export_all writes STEP, GLB, and print-oriented Z=0 grounded 3DP STL cleanly."""
+    reg = _setup_demo_catalog(tmp_path)
+    asm = MechAssembly("export_rig", registry=reg, mode="full")
+
+    asm.add("demo:plate", name="base")
+    bracket = asm.attach("base", "mount_left", "custom_3dp:demo_bracket", "bottom", name="bkt")
+    asm.attach("base", "mount_right", "demo:sensor", "base", name="sensor")
+
+    before_bb = bracket.part.bounding_box()
+    out_dir = tmp_path / "build_out"
+    summary = asm.export_all(out_dir)
+
+    assert summary.step_path is not None and summary.step_path.stat().st_size > 0
+    assert summary.glb_path is not None and summary.glb_path.stat().st_size > 0
+    assert set(summary.stl_paths) == {"bkt"}
+    stl_path = summary.stl_paths["bkt"]
+    assert stl_path.stat().st_size > 0
+
+    # Exporting oriented STL must NOT mutate the assembled part's position.
+    after_bb = bracket.part.bounding_box()
+    assert after_bb.min.X == pytest.approx(before_bb.min.X, abs=1e-4)
+    assert after_bb.min.Z == pytest.approx(before_bb.min.Z, abs=1e-4)
+
+    # Re-import STL and confirm print_orientation [90,0,0] laid the 40mm height flat (Z: 0..10)
+    # and centered X/Y at origin on the print bed.
+    mesh = b3d.import_stl(str(stl_path))
+    mbb = mesh.bounding_box()
+    assert mbb.min.Z == pytest.approx(0.0, abs=1e-2)
+    assert mbb.max.Z == pytest.approx(10.0, abs=1e-2)
+    assert mbb.size.X == pytest.approx(20.0, abs=1e-2)
+    assert mbb.size.Y == pytest.approx(40.0, abs=1e-2)
+    assert (mbb.min.X + mbb.max.X) / 2.0 == pytest.approx(0.0, abs=1e-2)
+    assert (mbb.min.Y + mbb.max.Y) / 2.0 == pytest.approx(0.0, abs=1e-2)
