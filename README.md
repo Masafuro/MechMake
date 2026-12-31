@@ -60,6 +60,7 @@ FA装置・据え付け産業用ライン・検査治具・試験機・ロボッ
 MechMake/
 ├── docs/
 │   ├── concept.md                # 詳細コンセプト・技術メモ・ロードマップ
+│   ├── conventions.md            # 座標系・STEP非破壊正規化・Joint規約
 │   └── development.md            # Docker 開発基盤 ＆ ローカル環境ガイド
 ├── schema/
 │   └── part.schema.json          # part.yaml バリデーション用 JSON Schema

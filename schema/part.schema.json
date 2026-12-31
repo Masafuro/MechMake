@@ -54,8 +54,8 @@
       "properties": {
         "type": {
           "type": "string",
-          "enum": ["step", "parametric"],
-          "description": "'step' for external STEP models (cached locally), 'parametric' for build123d Python generators."
+          "enum": ["step", "parametric", "bom_only"],
+          "description": "'step' for external STEP models (cached locally), 'parametric' for build123d Python generators, 'bom_only' for non-modeled BOM consumables/fasteners."
         },
         "file": {
           "type": "string",
@@ -105,9 +105,37 @@
             }
           }
         },
+        "transform": {
+          "type": "object",
+          "description": "Non-destructive normalization transform applied to raw STEP geometry in order: scale -> rotation_deg -> anchor -> offset_mm.",
+          "additionalProperties": false,
+          "properties": {
+            "scale": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "default": 1.0,
+              "description": "Uniform scale factor applied first (e.g., 1000.0 to convert meters to mm)."
+            },
+            "rotation_deg": {
+              "$ref": "#/$defs/vec3",
+              "default": [0.0, 0.0, 0.0],
+              "description": "Euler rotation [rx, ry, rz] in degrees applied after scaling to align part axes."
+            },
+            "anchor": {
+              "$ref": "#/$defs/anchor",
+              "default": "none",
+              "description": "Bounding-box datum alignment applied after rotation."
+            },
+            "offset_mm": {
+              "$ref": "#/$defs/vec3",
+              "default": [0.0, 0.0, 0.0],
+              "description": "Final translation [dx, dy, dz] in mm applied after anchor alignment."
+            }
+          }
+        },
         "fallback": {
           "type": "object",
-          "description": "Lightweight envelope proxy generated when an official STEP file is not yet present locally.",
+          "description": "Lightweight envelope proxy generated when an official STEP file is not yet present locally. Must match the post-transform coordinate frame.",
           "required": ["shape"],
           "additionalProperties": false,
           "properties": {
@@ -132,13 +160,18 @@
               "exclusiveMinimum": 0,
               "description": "Height in mm for 'cylinder'."
             },
+            "anchor": {
+              "$ref": "#/$defs/anchor",
+              "default": "center",
+              "description": "Datum alignment of the fallback primitive before offset_mm is applied (defaults to 'center')."
+            },
             "offset_mm": {
               "type": "array",
               "items": { "type": "number" },
               "minItems": 3,
               "maxItems": 3,
               "default": [0.0, 0.0, 0.0],
-              "description": "Center offset [x, y, z] in mm relative to the part origin."
+              "description": "Translation [x, y, z] in mm applied after anchor alignment."
             }
           }
         }
@@ -169,7 +202,7 @@
     },
     "joints": {
       "type": "object",
-      "description": "Named mechanical joints mapped to build123d Joint objects.",
+      "description": "Named mechanical joints mapped to build123d Joint objects in the normalized part frame. Source of truth for STEP parts; optional for parametric parts whose model.py generates dynamic joints.",
       "additionalProperties": {
         "type": "object",
         "required": ["type", "origin"],
@@ -229,6 +262,10 @@
           "qty": {
             "type": "integer",
             "minimum": 1
+          },
+          "params": {
+            "type": "object",
+            "description": "Optional parameters forwarded when resolving a parametric fastener (e.g., {'length': 12})."
           },
           "note": {
             "type": "string"
@@ -295,6 +332,11 @@
       "items": { "type": "number" },
       "minItems": 3,
       "maxItems": 3
+    },
+    "anchor": {
+      "type": "string",
+      "enum": ["none", "min_corner", "bottom_center", "center"],
+      "description": "Bounding-box datum alignment: 'none' (no shift), 'min_corner' (BBox min at [0,0,0]), 'bottom_center' (X/Y center and Z min at 0), 'center' (BBox center at [0,0,0])."
     }
   }
 }

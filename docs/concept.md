@@ -204,16 +204,19 @@ required_fasteners:
 
 ---
 
-## 5. 事前検証（PoC）で確認済みの技術メモ
+## 5. 技術メモ ＆ 検証済み環境事項
 
-2026-12-31 の `build123d 0.14.0`（WSL2 Docker `build123d-mcp`）ミニアセンブリ実験で確認した重要事項：
-
+### 5.1 初期 PoC（`build123d 0.14.0` / WSL2 Docker `build123d-mcp`）での確認
 - **パフォーマンス**：15パーツのアセンブリ生成 `0.17秒` ＋ 総当たり干渉チェック `0.05秒` ＋ STEP/STL/GLB/PNG出力込み `1.17秒` で完了。実用上まったく問題ない速度。
-- **OCCT 並列Boolean デッドロック対策（必須）**：
-  - `build123d 0.14.0` は内部で `SetRunParallel(True)` を強制するため、WSL2 Docker環境でBoolean演算がタイムアウトする。
-  - `BOPAlgo_Options` / `BRepAlgoAPI_*` の `SetRunParallel` を `False` 固定するパッチを入れることで、`120秒タイムアウト → 0.012秒` に解消。
-- **Joint API**：`Joint.connect_to()` は非推奨警告が出るため、新規コードでは `attach()` を採用する。
 - **色保持とレンダリング**：現行 `build123d-mcp` の `model.glb` はSTL経由で単色化される。自前レンダラ（または `build123d` ネイティブ `export_gltf()`）によりパーツ別カラー＋陰影＋輪郭線を維持できる。
+
+### 5.2 Phase 0 自己完結 Docker 基盤（`build123d 0.15.0`）での確認・更新
+- **完全自己完結の Docker 基盤**：ローカル専用の `build123d-mcp` ブリッジには依存せず、リポジトリ同梱の `Dockerfile` / `compose.yaml` / `Makefile`（Python 3.12 + `build123d>=0.14.0,<0.16`）だけで誰でもビルド・テストを再現できる構成を確立（詳細は [docs/development.md](development.md)）。
+- **OCCT バックエンド両対応パッチ（`nanocct` / `OCP`）**：
+  - `build123d 0.15.0` は OCCT バインディングを `OCP` から `nanocct`（`nanobind` ベース）へ移行したが、内部の Boolean 演算は引き続き `SetRunParallel(True)` を呼び出す。
+  - `mechmake/_occt_patch.py` により `import mechmake` 時に `nanocct` / `OCP` の両方で `SetRunParallel(False)` を強制し、`atexit` で復元することで WSL2 Docker デッドロック回避と `nanobind` 終了時のリーク警告ゼロを両立した。
+- **Joint API**：`Joint.connect_to()` ではなく **`parent_joint.attach(child_joint)`** を採用（非推奨警告なしを確認済み）。
+- **座標系・STEP 非破壊正規化規約**：生 STEP は改変せず `part.yaml` の `source.transform`（`scale` → `rotation_deg` → `anchor` → `offset_mm`）で正規化する（詳細は [docs/conventions.md](conventions.md)）。
 
 ---
 
