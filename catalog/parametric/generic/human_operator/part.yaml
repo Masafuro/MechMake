@@ -1,0 +1,26 @@
+id: "generic:human_operator"
+name: "Ergonomic Human Operator Mannequin (Reference)"
+vendor: "REFERENCE"
+part_number: "REF-HUMAN-{height_mm}-{pose}"
+category: "other"
+description: "ISO 7250 proportioned articulated human operator mannequin (feet at Z=0, facing +Y) for ergonomic scale and clearance checks."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    height_mm: 1700
+    pose: "standing"
+
+physical:
+  mass_g: 0.0
+  color: [0.84, 0.74, 0.64]
+
+joints:
+  floor_origin:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Standing floor datum between feet (Z=0, facing +Y)"
