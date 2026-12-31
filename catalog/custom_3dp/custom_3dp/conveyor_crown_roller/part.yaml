@@ -1,0 +1,44 @@
+id: "custom_3dp:conveyor_crown_roller"
+name: "Crowned 3DP Conveyor Roller for 8mm Shaft (Self-Tracking)"
+vendor: "3D-PRINT"
+part_number: "3DP-CROWN-ROLLER-W{width}-D{diameter}"
+category: "custom"
+description: "3DP crowned roller (tapered +1.2mm center crown for automatic flat-belt centering) with 8.2mm shaft bore and M3 set-screw lock."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    width: 84
+    diameter: 28
+    crown_mm: 1.2
+    bore_mm: 8.2
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.88, 0.48, 0.14]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 30
+  supports_required: false
+  print_orientation: [90.0, 0.0, 0.0]
+
+required_fasteners:
+  - part_id: "jis:set_screw_m3"
+    qty: 2
+    params:
+      length: 6
+    note: "M3 set screws locking roller onto 8mm shaft"
+  - part_id: "generic:insert_m3_5"
+    qty: 2
+    note: "M3 brass heat-set inserts for roller set screws"
+
+procurement:
+  suppliers:
+    - name: "In-House 3D Printer"
+      approx_price_jpy: 240
+      region: "JP"

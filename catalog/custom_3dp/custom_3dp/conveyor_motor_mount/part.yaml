@@ -1,0 +1,47 @@
+id: "custom_3dp:conveyor_motor_mount"
+name: "Desktop Conveyor 2020 Side NEMA-17 Motor Mount (3DP)"
+vendor: "3D-PRINT"
+part_number: "3DP-CONV-NEMA17-SIDE"
+category: "mount"
+description: "Rigid 3DP bracket bolting onto 2020 front rail (Y=0) and holding NEMA-17 flange at Y=-22mm, shaft center at Z=26mm above rail top."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    shaft_height: 26.0
+    flange_offset_y: 22.0
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.20, 0.45, 0.78]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 45
+  supports_required: false
+  print_orientation: [0.0, 90.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "M5 T-nuts anchoring motor mount to 2020 front face"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 12
+    note: "M5x12 bolts anchoring motor mount to 2020"
+  - part_id: "jis:shcs_m3"
+    qty: 4
+    params:
+      length: 10
+    note: "M3x10 bolts securing NEMA-17 faceplate"
+
+procurement:
+  suppliers:
+    - name: "In-House 3D Printer"
+      approx_price_jpy: 260
+      region: "JP"

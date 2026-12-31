@@ -385,3 +385,56 @@ def test_e2e_negative_error_paths_and_inter_subassembly_clash(tmp_path: Path) ->
             "slot_mount",
             position=500.0,
         )
+
+
+def test_e2e_desktop_conveyor_tensioner_sweep_connectivity_and_bom(tmp_path: Path) -> None:
+    """Desktop conveyor passes interference & zero-floating connectivity across +/-10mm travel."""
+    reg = CatalogRegistry([REPO_ROOT / "catalog"])
+    mod = _load_example("examples/desktop_conveyor/build.py", "itest_desktop_conveyor")
+
+    for offset in (-10.0, 0.0, 10.0):
+        asm = mod.build_desktop_conveyor(tension_offset_mm=offset, mode="full", registry=reg)
+        # Single-box NEMA-17 Proxy covers the shaft zone (Z=35..55); ignore only on fresh clones
+        # where the real STEP isn't cached yet (real STEP passes with zero ignored pairs!).
+        ignore = (
+            [
+                ("drive_nema17", "motor_mount"),
+                ("drive_nema17", "pulley_motor_20t"),
+                ("drive_nema17", "belt_gt2_200"),
+            ]
+            if asm.get("drive_nema17").is_proxy
+            else []
+        )
+        inter = asm.check_interferences(ignore_pairs=ignore)
+        assert inter.passed is True, f"Collision at tension_offset={offset}: {inter.hits}"
+        conn = asm.check_connectivity(contact_margin_mm=0.6)
+        assert conn.connected is True, f"Floating parts at {offset}: {conn.floating_parts}"
+
+    nominal = mod.build_desktop_conveyor(tension_offset_mm=0.0, mode="full", registry=reg)
+    bom = BomGenerator.from_assembly(nominal)
+    part_ids = {i.part_id for i in bom.items}
+    assert {
+        "misumi:hfs5_2020",
+        "misumi:psfj8",
+        "misumi:hfc5_2020",
+        "generic:gt2_pulley",
+        "generic:belt_loop",
+        "generic:shaft_collar",
+        "generic:rubber_foot",
+        "generic:bearing_608",
+        "jis:shcs_m3",
+        "jis:shcs_m5",
+        "jis:set_screw_m3",
+        "jis:hex_nut_m5",
+        "jis:washer_m5",
+    }.issubset(part_ids)
+    assert all(i.unit_mass_g is not None and i.unit_mass_g > 0.0 for i in bom.items)
+
+    exp = nominal.export_all(tmp_path / "conv_out", export_step=False, export_glb=False)
+    assert set(exp.stl_paths) == {
+        "conveyor_drive_pillow_x2",
+        "conveyor_crown_roller_x2",
+        "motor_mount",
+        "conveyor_tensioner_pillow_x2",
+        "conveyor_bed_support_x2",
+    }

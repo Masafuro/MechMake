@@ -1,0 +1,42 @@
+id: "custom_3dp:conveyor_bed_support"
+name: "Desktop Conveyor Arch Bed & Guide Support (3DP)"
+vendor: "3D-PRINT"
+part_number: "3DP-CONV-BED-ARCH"
+category: "mount"
+description: "Inverted-U arch bracket spanning front/rear 2020 rails (clear above return belt), supporting the slider bed and side work guides."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    rail_spacing: 116.0
+    bed_bottom_z: 37.4
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.35, 0.42, 0.52]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 30
+  supports_required: false
+  print_orientation: [0.0, 90.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "M5 T-nuts mounting bed support onto front/rear 2020 rails"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 10
+    note: "M5x10 mounting bolts"
+
+procurement:
+  suppliers:
+    - name: "In-House 3D Printer"
+      approx_price_jpy: 190
+      region: "JP"

@@ -1,0 +1,42 @@
+id: "custom_3dp:conveyor_drive_pillow"
+name: "Desktop Conveyor Drive 608 Pillow Block (3DP, H=26mm)"
+vendor: "3D-PRINT"
+part_number: "3DP-CONV-PILLOW-DRV-H26"
+category: "mount"
+description: "Heavy-duty 3DP 608ZZ pillow block for desktop conveyor drive shaft (Z=0 frame seat, shaft axis at Z=26mm, 22.2mm print tolerance bore)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    shaft_height: 26.0
+    bearing_od_clearance: 0.2
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.18, 0.50, 0.84]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 40
+  supports_required: false
+  print_orientation: [90.0, 0.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "M5 T-nuts anchoring drive pillow to 2020 rail"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 10
+    note: "M5x10 mounting bolts"
+
+procurement:
+  suppliers:
+    - name: "In-House 3D Printer"
+      approx_price_jpy: 180
+      region: "JP"

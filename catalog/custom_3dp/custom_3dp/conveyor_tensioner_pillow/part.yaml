@@ -1,0 +1,54 @@
+id: "custom_3dp:conveyor_tensioner_pillow"
+name: "Desktop Conveyor Slotted Tensioner 608 Pillow Block (3DP)"
+vendor: "3D-PRINT"
+part_number: "3DP-CONV-TENS-H26"
+category: "mount"
+description: "Slotted 3DP 608ZZ pillow block allowing +/-10mm belt tension & tracking adjustment with M5 leadscrew nut trap."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    shaft_height: 26.0
+    slot_travel_mm: 20.0
+    bearing_od_clearance: 0.2
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.22, 0.62, 0.45]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 40
+  supports_required: false
+  print_orientation: [90.0, 0.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "M5 T-nuts for slotted tensioner base"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 10
+    note: "M5x10 clamping bolts in adjustment slots"
+  - part_id: "jis:washer_m5"
+    qty: 2
+    note: "M5 flat washers under slot clamping bolts"
+  - part_id: "jis:shcs_m5"
+    qty: 1
+    params:
+      length: 35
+    note: "M5x35 belt tensioning leadscrew"
+  - part_id: "jis:hex_nut_m5"
+    qty: 1
+    note: "M5 tensioning nut seated in pillow trap"
+
+procurement:
+  suppliers:
+    - name: "In-House 3D Printer"
+      approx_price_jpy: 200
+      region: "JP"
