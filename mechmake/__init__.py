@@ -16,6 +16,11 @@ from mechmake.assembly import (
     MechAssembly,
     PartMassEntry,
 )
+from mechmake.bom import (
+    BomGenerator,
+    BomItem,
+    BomReport,
+)
 from mechmake.inspector import (
     BBoxSummary,
     ProxyComparison,
@@ -59,6 +64,9 @@ apply_occt_single_thread_patch()
 __all__ = [
     "AssemblyInstance",
     "BBoxSummary",
+    "BomGenerator",
+    "BomItem",
+    "BomReport",
     "BuildMode",
     "CatalogRegistry",
     "DuplicatePartIdError",
