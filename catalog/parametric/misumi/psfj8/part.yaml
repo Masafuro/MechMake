@@ -1,0 +1,25 @@
+id: "misumi:psfj8"
+name: "MISUMI PSFJ8 Precision Linear Shaft (dia 8mm)"
+vendor: "MISUMI"
+part_number: "PSFJ8-{length}"
+category: "other"
+description: "Hardened SUJ2 precision 8mm linear/drive shaft (g6 tolerance), spanning Z = 0..length."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    length: 150
+    diameter_mm: 8.0
+
+physical:
+  density_g_cm3: 7.85
+  color: [0.80, 0.83, 0.87]
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "PSFJ8"
+      approx_price_jpy: 480
+      region: "JP"

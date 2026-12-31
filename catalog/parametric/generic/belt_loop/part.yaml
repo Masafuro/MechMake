@@ -1,0 +1,30 @@
+id: "generic:belt_loop"
+name: "Closed-Loop Drive / Conveyor Belt"
+vendor: "GENERIC"
+part_number: "BELT-{belt_type}-W{width_mm}-C{center_distance_mm}"
+category: "other"
+description: "Closed-loop tangent belt wrapping two pulleys/rollers at (0,0) and (center_distance_mm,0), centered on Z=0."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    center_distance_mm: 100
+    dia1_mm: 20
+    dia2_mm: 20
+    width_mm: 6
+    thickness_mm: 1.5
+    belt_type: "gt2"
+    clearance_mm: 0.15
+
+physical:
+  density_g_cm3: 1.25
+  color: [0.16, 0.17, 0.20]
+
+procurement:
+  suppliers:
+    - name: "MISUMI / MonotaRO"
+      sku: "BELT-LOOP"
+      approx_price_jpy: 680
+      region: "JP"

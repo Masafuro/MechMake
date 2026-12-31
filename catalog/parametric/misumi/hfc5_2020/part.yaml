@@ -1,0 +1,29 @@
+id: "misumi:hfc5_2020"
+name: "MISUMI HFC5-2020 End Cap (2020 Extrusion)"
+vendor: "MISUMI"
+part_number: "HFC5-2020-B"
+category: "frame"
+description: "Protective black ABS end cap for cut ends of 2020 aluminum extrusion (Z = 0..2.5 mm)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 1.5
+  color: [0.16, 0.17, 0.20]
+
+joints:
+  mount:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HFC5-2020-B"
+      approx_price_jpy: 45
+      region: "JP"

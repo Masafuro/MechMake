@@ -1,0 +1,19 @@
+id: "jis:hex_nut_m5"
+name: "Hex Nut M5 (JIS B 1181)"
+vendor: "JIS"
+part_number: "HEXNUT-M5"
+category: "fastener"
+description: "Standard stainless M5 hex nut for tensioner leadscrews and through-bolting."
+
+source:
+  type: "bom_only"
+
+physical:
+  mass_g: 1.2
+
+procurement:
+  suppliers:
+    - name: "MonotaRO"
+      sku: "HEXNUT-M5-SUS"
+      approx_price_jpy: 5
+      region: "JP"

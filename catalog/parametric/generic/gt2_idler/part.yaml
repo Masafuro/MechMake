@@ -1,0 +1,26 @@
+id: "generic:gt2_idler"
+name: "GT2 Bearing Idler Pulley"
+vendor: "GENERIC"
+part_number: "GT2-IDLER-{teeth}T-B{bore_mm}-W{belt_width_mm}"
+category: "bearing"
+description: "Aluminum 2GT idler pulley with integrated ball bearings for belt tensioning and guiding."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    teeth: 20
+    bore_mm: 5
+    belt_width_mm: 6
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.72, 0.75, 0.80]
+
+procurement:
+  suppliers:
+    - name: "MISUMI / Amazon"
+      sku: "GT2-IDLER-20T"
+      approx_price_jpy: 220
+      region: "JP"

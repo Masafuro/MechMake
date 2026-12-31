@@ -1,0 +1,19 @@
+id: "jis:washer_m5"
+name: "Flat Washer M5 (JIS B 1256)"
+vendor: "JIS"
+part_number: "WASHER-M5"
+category: "fastener"
+description: "Standard stainless M5 flat washer (OD 12mm, t=0.8mm) for slotted mounts and tensioners."
+
+source:
+  type: "bom_only"
+
+physical:
+  mass_g: 0.5
+
+procurement:
+  suppliers:
+    - name: "MonotaRO"
+      sku: "WASHER-M5-SUS"
+      approx_price_jpy: 4
+      region: "JP"

@@ -1,0 +1,21 @@
+id: "jis:set_screw_m3"
+name: "Hex Socket Set Screw M3 (Grub Screw)"
+vendor: "JIS"
+part_number: "SETSCREW-M3-{length}"
+category: "fastener"
+description: "JIS B 1177 M3 hex socket set screw (cup point) for pulleys, collars, and couplings."
+
+source:
+  type: "bom_only"
+  default_params:
+    length: 4
+
+physical:
+  mass_g: 0.2
+
+procurement:
+  suppliers:
+    - name: "MonotaRO"
+      sku: "SETSCREW-M3-4"
+      approx_price_jpy: 8
+      region: "JP"

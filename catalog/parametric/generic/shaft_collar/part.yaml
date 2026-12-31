@@ -1,0 +1,33 @@
+id: "generic:shaft_collar"
+name: "Set-Screw Shaft Collar"
+vendor: "GENERIC"
+part_number: "COLLAR-B{bore_mm}-OD{outer_dia_mm}-W{width_mm}"
+category: "other"
+description: "Aluminum set-screw shaft collar preventing axial shaft drift, spanning Z = 0..width_mm."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    bore_mm: 8
+    outer_dia_mm: 16
+    width_mm: 8
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.68, 0.72, 0.78]
+
+required_fasteners:
+  - part_id: "jis:set_screw_m3"
+    qty: 1
+    params:
+      length: 4
+    note: "Collar locking set screw"
+
+procurement:
+  suppliers:
+    - name: "MISUMI / MonotaRO"
+      sku: "SCS8-8"
+      approx_price_jpy: 160
+      region: "JP"

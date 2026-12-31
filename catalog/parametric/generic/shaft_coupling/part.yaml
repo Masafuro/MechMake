@@ -1,0 +1,34 @@
+id: "generic:shaft_coupling"
+name: "Flexible Aluminum Shaft Coupling"
+vendor: "GENERIC"
+part_number: "CPL-D{outer_dia_mm}-L{length_mm}-B{bore1_mm}x{bore2_mm}"
+category: "other"
+description: "Flexible helical aluminum shaft coupling joining motor shaft (bore1) to drive shaft (bore2), Z = 0..length_mm."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    bore1_mm: 5
+    bore2_mm: 8
+    outer_dia_mm: 19
+    length_mm: 25
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.74, 0.77, 0.82]
+
+required_fasteners:
+  - part_id: "jis:set_screw_m3"
+    qty: 4
+    params:
+      length: 4
+    note: "Coupling hub set screws (2 per end)"
+
+procurement:
+  suppliers:
+    - name: "MISUMI / Amazon"
+      sku: "CPL-19x25-5x8"
+      approx_price_jpy: 350
+      region: "JP"

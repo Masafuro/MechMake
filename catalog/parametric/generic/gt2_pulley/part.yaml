@@ -1,0 +1,33 @@
+id: "generic:gt2_pulley"
+name: "GT2 Timing Belt Pulley"
+vendor: "GENERIC"
+part_number: "GT2-{teeth}T-B{bore_mm}-W{belt_width_mm}"
+category: "other"
+description: "Aluminum 2GT (2mm pitch) timing pulley with boss, dual flanges, and belt_center joint."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    teeth: 20
+    bore_mm: 5
+    belt_width_mm: 6
+
+physical:
+  density_g_cm3: 2.7
+  color: [0.76, 0.78, 0.82]
+
+required_fasteners:
+  - part_id: "jis:set_screw_m3"
+    qty: 2
+    params:
+      length: 4
+    note: "Pulley hub locking set screws"
+
+procurement:
+  suppliers:
+    - name: "MISUMI / Amazon"
+      sku: "GT2-PULLEY"
+      approx_price_jpy: 260
+      region: "JP"
