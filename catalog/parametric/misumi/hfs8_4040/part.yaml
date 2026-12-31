@@ -1,0 +1,25 @@
+id: "misumi:hfs8_4040"
+name: "MISUMI HFS8-4040 Heavy Aluminum Extrusion"
+vendor: "MISUMI"
+part_number: "HFS8-4040-{length}"
+category: "frame"
+description: "40x40 mm 8-series heavy-duty T-slot aluminum extrusion along +Z (0..length)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    length: 1000.0
+
+physical:
+  density_g_cm3: 2.70
+  color: [0.68, 0.71, 0.76]
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HFS8-4040"
+      url: "https://jp.misumi-ec.com/vona2/detail/110302686450/"
+      approx_price_jpy: 1850
+      region: "JP"

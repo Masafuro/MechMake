@@ -1,0 +1,39 @@
+id: "misumi:hblfsn8"
+name: "MISUMI HBLFSN8 4040 Heavy Corner Bracket"
+vendor: "MISUMI"
+part_number: "HBLFSN8"
+category: "bracket"
+description: "Heavy-duty 4040 series corner gusset bracket (38x38x36 mm) expanding M8 nuts and bolts."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 58.0
+  color: [0.58, 0.62, 0.68]
+
+joints:
+  inner_corner:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt8_8"
+    qty: 2
+    note: "4040フレーム先入れナット"
+  - part_id: "jis:shcs_m8"
+    qty: 2
+    params:
+      length: 16
+    note: "4040ブラケット固定ボルト"
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HBLFSN8"
+      approx_price_jpy: 420
+      region: "JP"

@@ -1,0 +1,33 @@
+id: "generic:panel_sheet"
+name: "Polycarbonate / Structural Sheet Panel"
+vendor: "GENERIC"
+part_number: "PANEL-{width}x{height}x{thickness}"
+category: "enclosure"
+description: "Parametric flat sheet panel (min_corner at [0,0,0], width along X, height along Y, thickness along Z)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    width: 600.0
+    height: 600.0
+    thickness: 4.0
+
+physical:
+  density_g_cm3: 1.20
+  color: [0.68, 0.84, 0.94]
+
+joints:
+  bottom_origin:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "MISUMI / MonotaRO"
+      sku: "PC-SHEET"
+      approx_price_jpy: 2200
+      region: "JP"

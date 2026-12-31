@@ -1,0 +1,19 @@
+id: "misumi:hntt8_8"
+name: "MISUMI HNTT8-8 T-Slot Nut (M8)"
+vendor: "MISUMI"
+part_number: "HNTT8-8"
+category: "fastener"
+description: "Pre-assembly M8 T-slot nut for 4040 (8-series) aluminum extrusions."
+
+source:
+  type: "bom_only"
+
+physical:
+  mass_g: 7.5
+
+procurement:
+  suppliers:
+    - name: "MISUMI"
+      sku: "HNTT8-8"
+      approx_price_jpy: 45
+      region: "JP"

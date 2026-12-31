@@ -1,0 +1,21 @@
+id: "jis:shcs_m8"
+name: "JIS M8 Socket Head Cap Screw"
+vendor: "JIS"
+part_number: "SHCS-M8-{length}"
+category: "fastener"
+description: "JIS B 1176 M8 socket head cap screw (BOM-only representation for heavy structures)."
+
+source:
+  type: "bom_only"
+  default_params:
+    length: 16
+
+physical:
+  mass_g: 11.5
+
+procurement:
+  suppliers:
+    - name: "MonotaRO / MISUMI"
+      sku: "SHCS-M8"
+      approx_price_jpy: 22
+      region: "JP"
