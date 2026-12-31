@@ -1,15 +1,16 @@
-"""Schema validation tests for schema/part.schema.json."""
+"""Schema validation tests for mechmake/schemas/part.schema.json."""
 
 from __future__ import annotations
 
 import json
-from pathlib import Path
 from typing import Any
 
 import jsonschema
 import pytest
 
-SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schema" / "part.schema.json"
+from mechmake.spec import DEFAULT_SCHEMA_PATH
+
+SCHEMA_PATH = DEFAULT_SCHEMA_PATH
 
 
 @pytest.fixture(scope="module")

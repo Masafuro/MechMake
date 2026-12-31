@@ -3,6 +3,8 @@
 MechMake は **「中身は標準の純 Python パッケージ、公式実行環境として Docker を同梱する」** 構成を採用しています。
 外部のローカル専用ブリッジやホスト側への `build123d` インストールを必須とせず、誰でも `git clone` 後に同じ環境でビルド・テストを再現できます。
 
+命名・テスト・CAD 実装・Git 運用などの開発規約については [docs/development_rules.md](development_rules.md) もあわせて参照してください。
+
 ---
 
 ## 1. クイックスタート（Docker 推奨）

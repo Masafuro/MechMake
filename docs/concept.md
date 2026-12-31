@@ -80,10 +80,15 @@ flowchart LR
 ```text
 MechMake/
 ├── docs/
-│   └── concept.md                # 本ドキュメント
-├── schema/
-│   └── part.schema.json          # part.yaml のバリデーションスキーマ
+│   ├── concept.md                # 本ドキュメント
+│   ├── conventions.md            # 座標系・STEP非破壊正規化・Joint規約
+│   ├── development.md            # Docker 開発基盤 ＆ ローカル環境ガイド
+│   └── development_rules.md      # 命名・テスト・Git・CAD実装の開発ルール
 ├── mechmake/                     # ビルドシステム本体（メーカー・地域非依存）
+│   ├── schemas/
+│   │   └── part.schema.json      # part.yaml のバリデーションスキーマ（パッケージ同梱）
+│   ├── spec.py / registry.py     # part.yaml 検証・カタログ探索
+│   ├── transform.py / inspector.py # STEP 非破壊正規化・BBox/Proxy 検査
 │   ├── loader.py                 # load_part("robotis:xl430_w250") / キャッシュ＆Proxy解決
 │   ├── assembly.py               # アセンブリ管理・干渉チェック・質量/重心・3DP単体STL出力
 │   ├── bom.py                    # 締結部品・インサート自動展開つき BOM 集計 (CSV/MD/JSON)
@@ -91,8 +96,10 @@ MechMake/
 ├── catalog/
 │   ├── parametric/               # Layer 1: 不変規格 (build123d 生成関数)
 │   ├── step/                     # Layer 2 & 3: 公式STEP用 part.yaml レシピ (STEP実体は .gitignore)
-│   └── custom_3dp/               # Layer 4: 再利用可能な独自3DPパーツ資産
+│   ├── custom_3dp/               # Layer 4: 再利用可能な独自3DPパーツ資産
+│   └── bom_only/                 # BOM専用品（3D省略・インサート/消耗品等）
 ├── cache/                        # ローカルSTEPキャッシュ (.gitignore)
+├── history/                      # 開発経緯・検証記録 (part01.md ...)
 └── examples/                     # 動作確認用サンプルアセンブリ
 ```
 

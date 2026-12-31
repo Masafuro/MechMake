@@ -42,6 +42,9 @@ Repository = "https://github.com/Masafuro/MechMake"
 [tool.setuptools.packages.find]
 include = ["mechmake*"]
 
+[tool.setuptools.package-data]
+mechmake = ["schemas/*.json"]
+
 [tool.ruff]
 line-length = 100
 target-version = "py310"

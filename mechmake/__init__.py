@@ -6,7 +6,7 @@ from mechmake._occt_patch import (
     get_patched_occt_classes,
     is_occt_patch_applied,
 )
-from mechmake.inspect import (
+from mechmake.inspector import (
     BBoxSummary,
     ProxyComparison,
     StepInspectionReport,

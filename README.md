@@ -61,16 +61,19 @@ MechMake/
 ├── docs/
 │   ├── concept.md                # 詳細コンセプト・技術メモ・ロードマップ
 │   ├── conventions.md            # 座標系・STEP非破壊正規化・Joint規約
-│   └── development.md            # Docker 開発基盤 ＆ ローカル環境ガイド
-├── schema/
-│   └── part.schema.json          # part.yaml バリデーション用 JSON Schema
+│   ├── development.md            # Docker 開発基盤 ＆ ローカル環境ガイド
+│   └── development_rules.md      # 命名・テスト・Git・CAD実装の開発ルール
 ├── mechmake/                     # ビルドシステム本体（メーカー・地域非依存）
+│   └── schemas/
+│       └── part.schema.json      # part.yaml バリデーション用 JSON Schema（パッケージ同梱）
 ├── catalog/                      # パーツカタログ（地域・サプライヤー別に拡張/フォーク可能）
 │   ├── parametric/               # Layer 1: 不変規格 (build123d 生成関数)
 │   ├── step/                     # Layer 2 & 3: 公式STEP用 part.yaml レシピ (STEP実体は .gitignore)
-│   └── custom_3dp/               # Layer 4: 再利用可能な独自3DPパーツ資産
+│   ├── custom_3dp/               # Layer 4: 再利用可能な独自3DPパーツ資産
+│   └── bom_only/                 # BOM専用品（3D省略・インサート/消耗品等）
 ├── examples/                     # サンプルアセンブリ
-├── tests/                        # 自動テスト（環境スモーク・検証）
+├── history/                      # 開発経緯・設計判断・検証記録 (part01.md ...)
+├── tests/                        # モジュール1対1対応の自動テスト
 ├── Dockerfile                    # 完全自己完結の build123d 実行・開発イメージ
 ├── compose.yaml                  # ホスト編集即反映の Docker Compose 設定
 ├── Makefile                      # make build / test / lint / check / shell

@@ -83,9 +83,12 @@ Raspberry Pi・ROBOTIS 等の公式直リンクが `.zip` 配布（内部に `.s
 
 ---
 
-## 5. BOM 専用部品 ＆ パラメトリック締結品
+## 5. カタログ配置・BOM 専用部品 ＆ パラメトリック締結品
 
+- **カタログの 1対1 配置規約**：
+  - `part_id = "<namespace>:<slug>"` に対し、`catalog/<layer>/<namespace>/<slug>/part.yaml`（`<layer>` は `parametric` / `step` / `custom_3dp` / `bom_only`）へ配置します。
+  - これによりローカル STEP キャッシュパス `cache/step/<namespace>/<slug>/<file>` とも構造が完全に一致します。
 - **`source.type: "bom_only"`**：
-  - インサートナット、ワッシャー、タイラップ等「3D モデル上では配置を省略するが BOM には確実に計上したい部品」を表現します。
+  - インサートナット、ワッシャー、タイラップ等「3D モデル上では配置を省略するが BOM には確実に計上したい部品」を表現します（`catalog/bom_only/` に配置）。
 - **`required_fasteners[].params`**：
   - 締結品がパラメトリック定義（例：`jis:shcs_m5`）の場合、`params: {length: 12}` を渡すことでサイズ別の個別レシピ乱立を防ぎつつ、展開時に `part_number` テンプレート（例：`SHCS-M5-{length}`）へ解決します。

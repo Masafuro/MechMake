@@ -16,7 +16,7 @@ Anchor = Literal["none", "min_corner", "bottom_center", "center"]
 SourceType = Literal["step", "parametric", "bom_only"]
 JointType = Literal["rigid", "revolute", "linear", "cylindrical"]
 
-DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parent.parent / "schema" / "part.schema.json"
+DEFAULT_SCHEMA_PATH = Path(__file__).resolve().parent / "schemas" / "part.schema.json"
 
 
 def _as_vec3(raw: list[float] | tuple[float, float, float]) -> Vec3:
