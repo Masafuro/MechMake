@@ -438,3 +438,56 @@ def test_e2e_desktop_conveyor_tensioner_sweep_connectivity_and_bom(tmp_path: Pat
         "conveyor_tensioner_pillow_x2",
         "conveyor_bed_support_x2",
     }
+
+
+def test_e2e_gt3_sim_cockpit_lhd_rhd_and_reference_bom(tmp_path: Path) -> None:
+    """GT3 4080/4040 cockpit + triple monitors passes clearance (LHD & RHD) and FEAT-001 BOM."""
+    reg = CatalogRegistry([REPO_ROOT / "catalog"], cache_dir=tmp_path / "empty_cache")
+    mod = _load_example("examples/gt3_sim_cockpit/build.py", "itest_gt3_cockpit")
+
+    for side in ("lhd", "rhd"):
+        rig = mod.build_gt3_cockpit(
+            drive_side=side,
+            include_triple_monitors=True,
+            include_references=True,
+            mode="full",
+            registry=reg,
+        )
+        # Zero collision even WITH seated 172cm driver, bucket seat, DD wheel, pedals, & 3 monitors
+        inter = rig.check_interferences(include_references=True)
+        assert inter.passed is True, f"Collision on GT3 cockpit ({side}): {inter.hits}"
+
+        # Structural connectivity: exactly 2 independent floor-standing units (cockpit + monitor)
+        conn = rig.check_connectivity(contact_margin_mm=1.0, include_references=False)
+        assert conn.component_count == 2
+
+    # Verify FEAT-001: reference gear & driver excluded from procurement BOM & bare rig mass!
+    rig_lhd = mod.build_gt3_cockpit(drive_side="lhd", mode="full", registry=reg)
+    bom_rig = BomGenerator.from_assembly(rig_lhd, include_references=False)
+    bom_ids = {i.part_id for i in bom_rig.items}
+    assert {
+        "misumi:hfs8_4080",
+        "misumi:shpt8_4080",
+        "generic:triple_monitor_hinge",
+        "generic:vesa_mount_100",
+        "generic:leveling_foot_m8",
+        "misumi:hfc8_4040",
+        "misumi:hfc8_4080",
+        "jis:shcs_m4",
+        "jis:shcs_m8",
+        "jis:washer_m8",
+    }.issubset(bom_ids)
+    # Must NOT contain driver, seat, wheelbase, pedals, shifter, or monitors!
+    for ref_id in (
+        "generic:human_operator",
+        "generic:bucket_seat",
+        "generic:dd_wheelbase",
+        "generic:racing_pedals",
+        "generic:sim_shifter_handbrake",
+        "generic:gaming_monitor",
+    ):
+        assert ref_id not in bom_ids
+
+    bare_mass = rig_lhd.compute_mass_properties(include_references=False).total_mass_g
+    loaded_mass = rig_lhd.compute_mass_properties(include_references=True).total_mass_g
+    assert loaded_mass > bare_mass + 25000.0
