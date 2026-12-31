@@ -1,0 +1,48 @@
+id: "custom_3dp:bearing_608_pillow"
+name: "2020 Frame 608 Bearing Pillow Block (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-PILLOW-608"
+category: "mount"
+description: "3D-printed 608 bearing pillow block mounted on top of a 2020 extrusion (shaft at Z=22)."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    shaft_height_mm: 22.0
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.22, 0.50, 0.82]
+
+joints:
+  rail_seat:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+  bearing_seat:
+    type: "rigid"
+    origin: [0.0, -3.5, 22.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 1.0, 0.0]
+    note: "Press-fit pocket for 608 bearing with bore axis along +Y"
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 35
+  supports_required: false
+  print_orientation: [90.0, 0.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "ピローブロック固定用先入れナット"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 12
+    note: "ピローブロック固定用ボルト"

@@ -1,0 +1,55 @@
+id: "custom_3dp:ctrl_box_bottom"
+name: "Control Box Bottom Shell (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-CTRLBOX-BTM"
+category: "enclosure"
+description: "3D-printed 120x90x42 mm electronics control box bottom shell with PCB standoffs and USB ports."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.34, 0.38, 0.44]
+
+joints:
+  bottom_origin:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+  lid_seat:
+    type: "rigid"
+    origin: [0.0, 0.0, 42.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+  feather_seat:
+    type: "rigid"
+    origin: [12.0, 12.0, 6.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+  stamp_seat:
+    type: "rigid"
+    origin: [82.0, 12.0, 6.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+  pitft_seat:
+    type: "rigid"
+    origin: [17.5, 17.0, 16.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 25
+  supports_required: false
+  print_orientation: [0.0, 0.0, 0.0]
+
+required_fasteners:
+  - part_id: "generic:insert_m3_5"
+    qty: 4
+    note: "フタ固定用 M3 インサートナット"

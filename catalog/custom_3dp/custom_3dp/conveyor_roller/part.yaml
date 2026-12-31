@@ -1,0 +1,33 @@
+id: "custom_3dp:conveyor_roller"
+name: "Conveyor Drive/Idler Roller with 8mm Shaft (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-ROLLER-{width}"
+category: "custom"
+description: "3D-printed conveyor roller with integrated 8mm stub shafts along +Y."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    width: 86.0
+    outer_dia: 24.0
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.88, 0.56, 0.18]
+
+joints:
+  axis_center:
+    type: "revolute"
+    origin: [0.0, 0.0, 0.0]
+    axis: [0.0, 1.0, 0.0]
+    angular_range: [-360.0, 360.0]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 30
+  supports_required: false
+  print_orientation: [90.0, 0.0, 0.0]

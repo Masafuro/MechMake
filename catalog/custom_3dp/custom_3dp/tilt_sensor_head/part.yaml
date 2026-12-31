@@ -1,0 +1,31 @@
+id: "custom_3dp:tilt_sensor_head"
+name: "Tilt-Axis Optical Sensor Head (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-TILT-HEAD"
+category: "mount"
+description: "Compact sensor head arm attaching to the tilt servo horn_axis for kinematic sweep tests."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.18, 0.65, 0.52]
+
+joints:
+  horn_mount:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Mates to micro servo horn_axis (local +Z extends outward from horn)"
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 25
+  supports_required: false
+  print_orientation: [0.0, 0.0, 0.0]

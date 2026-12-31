@@ -1,0 +1,49 @@
+id: "custom_3dp:stamp_s3_fixture"
+name: "M5Stack Stamp-S3 2020 Test Fixture (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-STAMPS3-JIG"
+category: "mount"
+description: "3D-printed 2020-mounted nest fixture for M5Stack Stamp-S3 with USB-C clearance notch."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    clearance_mm: 0.4
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.20, 0.62, 0.48]
+
+joints:
+  rail_seat:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Bottom seating face resting on top of 2020 extrusion"
+  pcb_origin:
+    type: "rigid"
+    origin: [-9.147, -13.058, 4.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Mating joint for m5stack:stamp_s3 bottom_origin inside pocket"
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 25
+  supports_required: false
+  print_orientation: [0.0, 0.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "2020レール固定用先入れナット"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 10
+    note: "治具固定用ボルト"

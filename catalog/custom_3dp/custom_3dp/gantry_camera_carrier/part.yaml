@@ -1,0 +1,52 @@
+id: "custom_3dp:gantry_camera_carrier"
+name: "2020 Gantry Sliding Camera Carrier (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-CAM-CARRIER"
+category: "mount"
+description: "Sliding inspection camera carrier attaching to a 2020 crossbar T-slot via LinearJoint."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+  default_params:
+    drop_mm: 28.0
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.22, 0.44, 0.84]
+
+joints:
+  slot_mount:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Mates to 2020 extrusion LinearJoint; local Z runs along extrusion axis"
+  lens_center:
+    type: "rigid"
+    origin: [28.0, 0.0, 0.0]
+    x_dir: [0.0, 1.0, 0.0]
+    z_dir: [1.0, 0.0, 0.0]
+    note: "Camera optical axis pointing downward along +X in carrier local frame"
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 25
+  supports_required: false
+  print_orientation: [0.0, 90.0, 0.0]
+
+required_fasteners:
+  - part_id: "misumi:hntt5_5"
+    qty: 2
+    note: "クロスバー固定用先入れナット"
+  - part_id: "jis:shcs_m5"
+    qty: 2
+    params:
+      length: 10
+    note: "カメラキャリア固定用ボルト"
+  - part_id: "generic:insert_m3_5"
+    qty: 4
+    note: "カメラモジュール固定用インサート"

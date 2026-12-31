@@ -1,0 +1,30 @@
+id: "custom_3dp:ctrl_box_lid"
+name: "Control Box Top Lid with PiTFT Window (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-CTRLBOX-LID"
+category: "enclosure"
+description: "3D-printed 120x90x4 mm control box lid with 2.8 inch display window and M3 screw holes."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.46, 0.50, 0.56]
+
+joints:
+  bottom_origin:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 25
+  supports_required: false
+  print_orientation: [180.0, 0.0, 0.0]

@@ -1,0 +1,44 @@
+id: "adafruit:pitft_28_2423"
+name: "Adafruit PiTFT 2.8 Display (#2423)"
+vendor: "Adafruit"
+part_number: "ADA-2423"
+category: "electronics"
+description: "2.8 inch PiTFT display assembly normalized to min_corner [0, 0, 0]."
+
+source:
+  type: "step"
+  file: "model.step"
+  official_url: "https://github.com/adafruit/Adafruit_CAD_Parts/tree/main/2423%20PiTFT%202.8"
+  step_license_note: "Adafruit CAD Parts repository (MIT / open hardware CAD)."
+  fetch:
+    mode: "direct_url"
+    url: "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/main/2423%20PiTFT%202.8/2423%20PiTFT%202.8.step"
+  transform:
+    scale: 1.0
+    rotation_deg: [0.0, 0.0, 0.0]
+    anchor: "min_corner"
+    offset_mm: [0.0, 0.0, 0.0]
+  fallback:
+    shape: "box"
+    size_mm: [85.0, 56.0, 24.3]
+    anchor: "min_corner"
+    offset_mm: [0.0, 0.0, 0.0]
+
+physical:
+  mass_g: 42.0
+  color: [0.16, 0.24, 0.36]
+
+joints:
+  bottom_origin:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "Adafruit / Switch Science"
+      sku: "2423"
+      url: "https://www.adafruit.com/product/2423"
+      approx_price_jpy: 5800
+      region: "GLOBAL"

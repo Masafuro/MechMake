@@ -1,0 +1,42 @@
+id: "custom_3dp:pan_tilt_u_bracket"
+name: "Pan-Tilt 2-Axis U-Bracket (3DP)"
+vendor: "3D-PRINT"
+part_number: "MM-3DP-PANTILT-U"
+category: "mount"
+description: "3D-printed pan-axis U-bracket carrying a sideways micro servo for the tilt axis."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  density_g_cm3: 1.27
+  color: [0.85, 0.46, 0.16]
+
+joints:
+  pan_mount:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+    note: "Mates to pan servo horn_axis (Z=0)"
+  tilt_servo_seat:
+    type: "rigid"
+    origin: [-14.0, 0.0, 28.0]
+    x_dir: [0.0, 0.0, -1.0]
+    z_dir: [1.0, 0.0, 0.0]
+    note: "Inner wall mount for sideways micro servo with horn pointing +X across U-gap"
+
+manufacturing:
+  process: "fdm_3dp"
+  material: "PETG"
+  layer_height_mm: 0.2
+  infill_pct: 30
+  supports_required: false
+  print_orientation: [0.0, 0.0, 0.0]
+
+required_fasteners:
+  - part_id: "generic:insert_m3_5"
+    qty: 4
+    note: "サーボホーン固定用インサート"

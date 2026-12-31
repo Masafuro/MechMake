@@ -1,0 +1,44 @@
+id: "adafruit:feather_m4_3857"
+name: "Adafruit Feather M4 Express (#3857)"
+vendor: "Adafruit"
+part_number: "ADA-3857"
+category: "electronics"
+description: "SAMD51 Feather M4 Express board (80 solids) normalized to min_corner [0, 0, 0]."
+
+source:
+  type: "step"
+  file: "model.step"
+  official_url: "https://github.com/adafruit/Adafruit_CAD_Parts/tree/main/3857%20Feather%20M4%20Express"
+  step_license_note: "Adafruit CAD Parts repository (MIT / open hardware CAD)."
+  fetch:
+    mode: "direct_url"
+    url: "https://raw.githubusercontent.com/adafruit/Adafruit_CAD_Parts/main/3857%20Feather%20M4%20Express/3857%20Adafruit%20Feather%20M4%20Express.step"
+  transform:
+    scale: 1.0
+    rotation_deg: [0.0, 0.0, 0.0]
+    anchor: "min_corner"
+    offset_mm: [0.0, 0.0, 0.0]
+  fallback:
+    shape: "box"
+    size_mm: [50.855, 22.86, 6.37]
+    anchor: "min_corner"
+    offset_mm: [0.0, 0.0, 0.0]
+
+physical:
+  mass_g: 5.0
+  color: [0.16, 0.52, 0.34]
+
+joints:
+  bottom_origin:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "Adafruit / Switch Science"
+      sku: "3857"
+      url: "https://www.adafruit.com/product/3857"
+      approx_price_jpy: 3800
+      region: "GLOBAL"

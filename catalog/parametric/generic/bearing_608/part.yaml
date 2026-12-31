@@ -1,0 +1,34 @@
+id: "generic:bearing_608"
+name: "608ZZ Deep Groove Ball Bearing (8x22x7)"
+vendor: "GENERIC"
+part_number: "608ZZ"
+category: "bearing"
+description: "Standard 608 ball bearing (ID 8 mm, OD 22 mm, width 7 mm), centered on Z=0..7."
+
+source:
+  type: "parametric"
+  file: "model.py"
+  entry: "build"
+
+physical:
+  mass_g: 12.0
+  color: [0.72, 0.75, 0.80]
+
+joints:
+  bore_axis:
+    type: "revolute"
+    origin: [0.0, 0.0, 3.5]
+    axis: [0.0, 0.0, 1.0]
+    angular_range: [-360.0, 360.0]
+  face_min:
+    type: "rigid"
+    origin: [0.0, 0.0, 0.0]
+    x_dir: [1.0, 0.0, 0.0]
+    z_dir: [0.0, 0.0, 1.0]
+
+procurement:
+  suppliers:
+    - name: "MISUMI / MonotaRO"
+      sku: "608ZZ"
+      approx_price_jpy: 150
+      region: "JP"
